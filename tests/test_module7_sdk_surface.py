@@ -59,19 +59,23 @@ def _refuse_lookup(host, *args, **kwargs):
     raise socket.gaierror(f"this test must not look up a host name (tried {host!r})")
 
 
+_GUARDS = []  # the socket patches started in setUpModule, stopped in tearDownModule
+
+
 def setUpModule():
     global CLIENT
-    guards = [mock.patch.object(socket.socket, "connect", _refuse_connect),
-              mock.patch.object(socket.socket, "connect_ex", _refuse_connect),
-              mock.patch.object(socket, "getaddrinfo", _refuse_lookup)]
-    for patcher in guards:
+    # Started here and stopped in tearDownModule, not with unittest.addModuleCleanup: pytest runs
+    # setUpModule/tearDownModule but not module cleanups, so a cleanup-only patch would leak into every
+    # test module that runs after this one in the same process (and refuse even loopback connects there).
+    _GUARDS[:] = [mock.patch.object(socket.socket, "connect", _refuse_connect),
+                  mock.patch.object(socket.socket, "connect_ex", _refuse_connect),
+                  mock.patch.object(socket, "getaddrinfo", _refuse_lookup)]
+    for patcher in _GUARDS:
         patcher.start()
-        unittest.addModuleCleanup(patcher.stop)
     # An empty environment, so a variable in the caller's shell cannot change the client.
     # The SDK keeps every environment lookup for the life of the process (`get_env_var` is an
     # `lru_cache`), so the lookups made in the empty environment are dropped again, here and when the
     # module ends: a test module that runs later in the same process must see its own environment.
-    unittest.addModuleCleanup(ls_utils.get_env_var.cache_clear)
     with mock.patch.dict(os.environ, {}, clear=True):
         CLIENT = Client(api_key="not-a-real-key", api_url="https://offline.invalid", info={},
                         auto_batch_tracing=False)
@@ -84,6 +88,13 @@ def setUpModule():
             getattr(CLIENT, resource)
     ls_utils.get_env_var.cache_clear()
 
+
+
+def tearDownModule():
+    for patcher in reversed(_GUARDS):
+        patcher.stop()
+    _GUARDS.clear()
+    ls_utils.get_env_var.cache_clear()
 
 def literal_values(tp) -> set:
     """Every value of the ``Literal`` inside a type (through ``Required[...]`` and ``Annotated[...]``)."""
