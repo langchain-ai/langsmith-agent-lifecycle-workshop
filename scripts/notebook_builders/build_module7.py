@@ -151,8 +151,10 @@ from utils.langsmith_links import setup_langsmith
 from utils.trace_seeding import describe, load_seed, print_trace
 from utils.trace_upload import resolve_destination
 
-LANGSMITH_AVAILABLE = setup_langsmith()            # one probe at most, one printed line
+LANGSMITH_AVAILABLE = setup_langsmith(announce_project=False)  # one probe at most; creates no project
 DEST = resolve_destination(LANGSMITH_AVAILABLE)    # project name, project id, navigation sentence
+if DEST.available and DEST.url:
+    print(f"📊 Module 7 traces: {DEST.url}")
 DATA = REPO_ROOT / "workshop_modules" / "module_7" / "data"
 seed = load_seed()                                 # timestamps shifted so the newest run is 5 minutes old
 ''')
@@ -679,7 +681,7 @@ s2 = [
 
 Section 1 found the wrong return window because you knew what to look for and wrote a check for it. An online evaluator answers a question you write down in advance. Insights finds the questions you had not thought to ask.
 
-**Insights** is a LangSmith feature that reads a batch of traces, groups them into categories and subcategories, and writes a report with statistics for each group.
+**Insights** is a LangSmith feature that groups traces into categories and subcategories, with statistics for each group. On LangSmith Cloud it runs continuously: an insight builds its categories from recent traces, then sorts new conversations into them as they arrive. Self-hosted installations without continuous Insights (it needs v0.18 or later with SmithDB) produce one-off **batch reports** instead. The sample in this section has the shape of a batch report, so it reads as a single snapshot of the day.
 
 In this section:
 1. How Insights builds a report
@@ -1033,7 +1035,7 @@ else:
     md('''
 ## 6. Run a real report (in the UI)
 
-With Plus or Enterprise and a provider key in the workspace, you can run a report on the seeded day yourself. It can take up to 30 minutes, so start it at the beginning of a session and read it at the end. The report's model calls are billed to the workspace's provider key (§1 gives the cost per 1,000 threads).
+With Plus or Enterprise and a provider key in the workspace, you can run Insights on the seeded day yourself. The steps below are those of a batch report. On LangSmith Cloud you create a continuous insight instead, by asking a question about your traffic, and the screens differ; see the Insights docs page for the current flow. A batch report's id is what `M7_INSIGHTS_REPORT_ID` expects. It can take up to 30 minutes, so start it at the beginning of a session and read it at the end. The report's model calls are billed to the workspace's provider key (§1 gives the cost per 1,000 threads).
 
 | Step | In the UI |
 |---|---|
@@ -1079,7 +1081,7 @@ s3 = [
 
 Section 1 found the 11 wrong return-window answers with an online evaluator. Section 2 saw the same failure as an Insights subcategory with an error rate of 0%. This section follows the failure into LangSmith Engine, which turns it into an issue to fix.
 
-**LangSmith Engine reads the traces of a tracing project on a schedule and files recurring problems as issues, each with a diagnosis, the traces that support it and a proposed fix.** The docs describe a loop of five steps:
+**LangSmith Engine scans the traces of an agent environment (for example, an agent's Production environment) on a schedule and files recurring problems as issues, each with a diagnosis, the traces that support it and a proposed fix.** The docs describe a loop of five steps:
 
 1. Detect a recurring issue in the traces.
 2. Diagnose the root cause against the traces and any connected source code.
@@ -1444,7 +1446,7 @@ If your organization has Engine, follow these steps on your own project. Otherwi
 |---|---|
 | 1. Open your TechHub traces | ''' + NAV_SHORT + ''' |
 | 2. Open Engine | **Engine** in the sidebar, or the **Engine** tab of the tracing project. An Organization Admin first turns on **Enable Engine** under **Settings** > **Engine** |
-| 3. Pick the project | **+ Set up another project**, then your TechHub project under **Choose a project to analyze**. Connecting a code repository is optional |
+| 3. Pick what to analyze | Under **Choose an environment to analyze**, select the agent environment (the docs' label; a project-based workspace may say **Choose a project to analyze**, with your TechHub project). Connecting a code repository is optional |
 | 4. Analysis level | **Reduced**, **Standard** (the default) or **Expanded** |
 | 5. Scope | Under **Focus on specific traces**: `Run Name is deep_support_agent` and `environment is production`, the two conditions of §1 |
 | 6. Start | **Start Analyzing**. Engine first writes an agent overview document; review it, then click **Accept & Continue** |
@@ -1454,9 +1456,9 @@ If your organization has Engine, follow these steps on your own project. Otherwi
 
 Facts to know before you turn it on:
 
-- An Organization Admin enables Engine once for the organization. It is on the Plus and Enterprise plans.
+- An Organization Admin enables Engine once for the organization. The docs say it can be enabled for organizations on any plan; it is never on by default.
 - The first scan takes up to 20 minutes, and there is no action that starts a scan now.
-- Engine bills in LangChain Standard Units (LSUs). One LSU costs 1 US dollar, and one run uses about 7 to 45 LSUs. An organization that has never set a limit is capped at 750 LSUs a month. Set a spend limit under **Spend limit** in the Engine settings, and use **Pause** to stop the scans of a project.
+- Engine bills in LangChain Standard Units (LSUs). One LSU costs 1 US dollar. Usage scales with the number of traces analyzed, the LLM calls Engine makes to diagnose and fix issues, and the size of any connected repository; the **Analysis level** setting controls how many traces it reads. An organization that has never set a limit is capped at 750 LSUs a month. Set a spend limit under **Spend limit** in the Engine settings, and use **Pause** to stop the scans of a project.
 - On LangSmith Cloud, Engine uses LangChain-managed models. A self-hosted installation can use LangChain-managed models only on AWS in the US; with your own model providers it runs on any cloud.
 - Trace content sent to Engine can include user messages, tool outputs and personal data. The docs recommend masking sensitive data in the client before it is traced, which is the first lab of Section 4.
 - Whether Engine analyses traces uploaded with past timestamps, such as the seeded day, is UNVERIFIED.
@@ -1475,7 +1477,7 @@ Facts to know before you turn it on:
 
 ## Recap
 
-- Engine reads traces and their feedback, files recurring failures as issues with evidence and a proposed fix, and reopens an issue when the failure comes back. An Organization Admin turns it on, on a Plus or Enterprise plan.
+- Engine reads traces and their feedback, files recurring failures as issues with evidence and a proposed fix, and reopens an issue when the failure comes back. An Organization Admin turns it on for the organization, on any plan, and it then runs per agent environment.
 - Issue 1's evidence holds up: in the 1.5.0 trace the product-policy specialist answers without calling `search_policy_docs`, and the correct 1.4.0 trace calls it.
 - Triage reads `type`, `status` and `fixes`: issue 1 needs the fix and test cases, issue 2 has pull request 42 to review, and issue 3 is a finding to save for later. Severity only sets the order.
 - The test case keeps the two assertions that separate the answers, `states_14_day_window` and `no_30_day_claim`. The Section 1 evaluator flags 4 of 10 follow-up traces before the fix and 0 after it.

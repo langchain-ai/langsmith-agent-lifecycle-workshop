@@ -50,18 +50,26 @@ def _project_name(project_name: str | None = None) -> str:
 
 
 @lru_cache(maxsize=None)
-def _project_base_url(project_name: str) -> str:
-    """The project's URL in the LangSmith app (US, EU or self-hosted). Cached - one API call."""
+def _lookup_project_url(project_name: str) -> str | None:
+    """The project's URL, or None if it does not exist yet. Never creates it. Cached - one API call."""
     # This client only looks the project up; it never sends traces. Without
     # auto_batch_tracing=False it would start a background tracing thread that
     # makes a second request (GET /info) and logs a warning when that fails.
     client = Client(auto_batch_tracing=False)
     try:
-        project = client.read_project(project_name=project_name)
+        return client.read_project(project_name=project_name).url
     except LangSmithNotFoundError:
+        return None
+
+
+@lru_cache(maxsize=None)
+def _project_base_url(project_name: str) -> str:
+    """The project's URL in the LangSmith app (US, EU or self-hosted), created if missing. Cached."""
+    url = _lookup_project_url(project_name)
+    if url is None:
         # A fresh workspace has no project until its first trace arrives.
-        project = client.create_project(project_name=project_name)
-    return project.url
+        url = Client(auto_batch_tracing=False).create_project(project_name=project_name).url
+    return url
 
 
 def project_url(project_name: str | None = None) -> str:
@@ -92,7 +100,8 @@ def langsmith_status() -> tuple[bool, str]:
         # .env.example copied unchanged: a non-empty string that is not a key.
         return False, "LANGSMITH_API_KEY is still the .env.example placeholder"
     try:
-        _project_base_url(_project_name())
+        # A lookup, not a create: checking the key must not leave an empty project behind.
+        _lookup_project_url(_project_name())
     except LangSmithError as exc:  # auth, permission, connection, bad endpoint
         return False, f"LangSmith rejected the request ({type(exc).__name__})"
     except Exception as exc:  # noqa: BLE001 - e.g. a proxy answered with something that is not LangSmith
@@ -100,16 +109,20 @@ def langsmith_status() -> tuple[bool, str]:
     return True, ""
 
 
-def setup_langsmith() -> bool:
+def setup_langsmith(announce_project: bool = True) -> bool:
     """Call once in a notebook's Setup cell. Prints one line and returns whether LangSmith is available.
 
     Without a usable key, trace uploads are switched off for the whole process,
     so a `LANGSMITH_TRACING="true"` line in `.env` cannot produce upload-failure
     log lines on every agent call.
+
+    `announce_project=False` skips the "All traces" link to LANGSMITH_PROJECT, for
+    notebooks whose traces go to another project and that print that one instead.
     """
     available, reason = langsmith_status()
     if available:
-        print(f"📊 All traces from this workshop: {project_url()}")
+        if announce_project:
+            print(f"📊 All traces from this workshop: {project_url()}")
     else:
         # Process-wide, and it wins over LANGSMITH_TRACING=true. Setting
         # os.environ["LANGSMITH_TRACING"] here would not work: the SDK caches

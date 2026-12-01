@@ -176,6 +176,7 @@ class LinksTestCase(unittest.TestCase):
         SOCKETS.clear()
         langsmith_status.cache_clear()
         langsmith_links._project_base_url.cache_clear()
+        langsmith_links._lookup_project_url.cache_clear()
         ls_utils.get_env_var.cache_clear()  # the SDK caches the first LANGSMITH_TRACING value it reads
         ls.configure(enabled=None)  # undo setup_langsmith()'s process-wide switch
 
@@ -419,6 +420,19 @@ class OldCallFormTest(LinksTestCase):
         self.assertEqual(project_url(), PROJECT_URL)
         self.assertEqual([method for method, _ in REQUESTS], ["GET", "POST"])
         self.assertEqual(REQUESTS[1][1], f"{ENDPOINT}/sessions")
+
+    def test_status_and_quiet_setup_never_create_a_project(self):
+        def fresh_workspace(request):
+            if request.method == "GET":
+                return 200, b"[]"
+            return 200, json.dumps(PROJECT).encode()
+
+        self.use_env(fresh_workspace, LANGSMITH_API_KEY=FAKE_KEY, LANGSMITH_ENDPOINT=ENDPOINT)
+        available, setup_line = self.printed(setup_langsmith, announce_project=False)
+        self.assertIs(available, True)
+        self.assertEqual(setup_line, "")
+        self.assertEqual(langsmith_status(), (True, ""))
+        self.assertEqual([method for method, _ in REQUESTS], ["GET"])
 
     def test_project_url_still_raises_when_the_key_is_rejected(self):
         self.use_env(rejected, LANGSMITH_API_KEY=FAKE_KEY, LANGSMITH_ENDPOINT=ENDPOINT)
