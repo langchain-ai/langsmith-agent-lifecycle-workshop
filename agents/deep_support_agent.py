@@ -35,6 +35,7 @@ from langgraph.store.memory import InMemoryStore
 from agents.db_agent import DB_AGENT_BASE_TOOLS
 from agents.docs_agent import DOCS_AGENT_BASE_TOOLS
 from agents.middleware import JevToolGate, customer_scope_guard, fault_tolerance_middleware, verified_customer_prompt
+from agents.middleware.dedupe_task import DedupeTaskMiddleware
 from config import DEEP_AGENT_FALLBACK_MODELS, DEEP_AGENT_MODEL, DEEP_AGENT_SMALL_MODEL
 from tools import get_customer_orders, query_my_orders
 
@@ -73,7 +74,10 @@ PRODUCT_POLICY_SPECIALIST = {
     "name": "product-policy-specialist",
     "description": "Searches TechHub product specs and store policies (returns, warranty, shipping, compatibility).",
     "system_prompt": "You are TechHub's product and policy specialist. Search the documents and quote the "
-    "specific policy terms or specs that answer the question, naming the source document.",
+    "specific policy terms or specs that answer the question, naming the source document. "
+    "For compatibility, state whether both named products work together, how to connect them, "
+    "and any adapter needed, citing compatibility_guide or the product document. "
+    "If the documents do not establish compatibility, say what is unknown.",
     "tools": DOCS_AGENT_BASE_TOOLS,
 }
 
@@ -291,7 +295,7 @@ def create_deep_support_agent(
         # At most 4 subagents at once from interpreter code. There is no total dispatch cap,
         # so each subagent's own call limits bound the work.
         middleware.append(CodeInterpreterMiddleware(max_subagent_concurrency=4))
-    middleware += [verified_customer_prompt, customer_scope_guard]
+    middleware += [verified_customer_prompt, customer_scope_guard, DedupeTaskMiddleware()]
     if jev_tool_gate:
         # After the guard, so refused calls never reach a reviewer
         middleware.append(JevToolGate(skip=[*INTERRUPT_ON, "task"]))
