@@ -59,7 +59,9 @@ ORDER_SPECIALIST = {
     "name": "order-specialist",
     "description": "Looks up TechHub orders, order items, prices paid, product availability, and the verified customer's order history.",
     "system_prompt": "You are TechHub's order specialist. Use your tools to answer precisely. "
-    "Report exactly what the tools return; if a tool refuses access, say so plainly.",
+    "Normalize customer-entered order numbers to ORD-YYYY-NNNN before lookups. "
+    "Report tool results accurately; if an order lookup still fails, ask the customer to confirm "
+    "the number without claiming the order does not exist. For other access refusals, say so plainly.",
     "tools": [*DB_AGENT_BASE_TOOLS, get_customer_orders],
     "middleware": [verified_customer_prompt, customer_scope_guard],
 }

@@ -27,6 +27,7 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import SystemMessage, ToolMessage
 
 from config import DEFAULT_DB_PATH
+from tools.database import normalize_order_id
 
 
 def _verified_customer_id(runtime: Any) -> str | None:
@@ -117,6 +118,7 @@ class CustomerScopeGuard(AgentMiddleware):
             return _refuse(request, "you can only look up the verified customer's own account.")
 
         if "order_id" in args:
+            args["order_id"] = normalize_order_id(args["order_id"])
             owner = _order_owner(args["order_id"])
             if owner is None:
                 return _refuse(request, f"order {args['order_id']} was not found.")
