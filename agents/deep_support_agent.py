@@ -95,12 +95,7 @@ DEFAULT_RUBRIC = """A good TechHub support reply:
 
 @tool
 def request_refund(order_id: str, reason: str) -> str:
-    """Submit a refund request for a delivered order. Requires human approval before it runs.
-
-    Args:
-        order_id: The order to refund (e.g. "ORD-2024-0001").
-        reason: Short reason given by the customer.
-    """
+    """Request a refund only after confirming Delivered status and eligibility under retrieved refund terms, including delivery timing and item conditions; warranty alone is insufficient, uncertain eligibility must be escalated, and human approval is required."""
     # Mock action: a real implementation would create a ticket in the refunds system.
     return f"Refund request submitted for {order_id} (reason: {reason}). A support specialist will confirm the amount."
 
