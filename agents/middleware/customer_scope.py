@@ -27,6 +27,7 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import SystemMessage, ToolMessage
 
 from config import DEFAULT_DB_PATH
+from tools.database import normalize_order_id
 
 
 def _verified_customer_id(runtime: Any) -> str | None:
@@ -125,10 +126,19 @@ class CustomerScopeGuard(AgentMiddleware):
 
         return None
 
+    def _normalize_request(self, request):
+        args = request.tool_call.get("args", {}) or {}
+        if "order_id" in args:
+            args = {**args, "order_id": normalize_order_id(args["order_id"])}
+            return request.override(tool_call={**request.tool_call, "args": args})
+        return request
+
     def wrap_tool_call(self, request, handler):
+        request = self._normalize_request(request)
         return self._check(request) or handler(request)
 
     async def awrap_tool_call(self, request, handler):
+        request = self._normalize_request(request)
         refusal = await asyncio.to_thread(self._check, request)
         return refusal or await handler(request)
 

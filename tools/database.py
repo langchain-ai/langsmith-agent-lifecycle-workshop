@@ -44,18 +44,17 @@ def extract_values(result):
     return [tuple(row.values()) for row in result]
 
 
+def normalize_order_id(raw: str) -> str:
+    """Canonicalize recognized order IDs and strip surrounding whitespace otherwise."""
+    value = raw.strip()
+    match = re.fullmatch(r"ORD-?([0-9]{4})-?([0-9]{4})", value, re.IGNORECASE)
+    return f"ORD-{match[1]}-{match[2]}" if match else value
+
+
 @tool
 def get_order_status(order_id: str) -> str:
-    """Get status, dates, and tracking information for a specific order.
-
-    Note: For order total, calculate from items using get_order_item_price().
-
-    Args:
-        order_id: The order ID (e.g., "ORD-2024-0123")
-
-    Returns:
-        Formatted string with order status, dates, and tracking number.
-    """
+    """Get status, dates, and tracking information for an order (e.g., ORD-2024-0123)."""
+    order_id = normalize_order_id(order_id)
     db = get_database()
     result = db._execute(
         f"""
@@ -85,16 +84,8 @@ def get_order_status(order_id: str) -> str:
 
 @tool
 def get_order_items(order_id: str) -> str:
-    """Get list of items in a specific order with product IDs and quantities.
-
-    Note: For pricing, use get_order_item_price() for historical price paid, or get_product_info() for current price.
-
-    Args:
-        order_id: The order ID (e.g., "ORD-2024-0123")
-
-    Returns:
-        Formatted string with product IDs and quantities (no prices).
-    """
+    """Get product IDs and quantities in an order; use get_order_item_price for historical prices."""
+    order_id = normalize_order_id(order_id)
     db = get_database()
     result = db._execute(
         f"""
@@ -159,18 +150,8 @@ def get_product_info(product_identifier: str) -> str:
 
 @tool
 def get_order_item_price(order_id: str, product_id: str) -> str:
-    """Get the historical price paid for a specific item in an order.
-
-    Use this to get the actual price the customer paid at time of purchase,
-    which may differ from the current retail price from get_product_info().
-
-    Args:
-        order_id: The order ID (e.g., "ORD-2024-0123")
-        product_id: The product ID (e.g., "TECH-LAP-001")
-
-    Returns:
-        Formatted string with historical price per unit.
-    """
+    """Get the historical price paid for a product in an order (e.g., ORD-2024-0123)."""
+    order_id = normalize_order_id(order_id)
     db = get_database()
     result = db._execute(
         f"""
