@@ -98,6 +98,8 @@ def code_evaluator_rule(
         "sampling_rate": _rate(sampling_rate),
         "filter": filter,
         "code_evaluators": [{"code": code, "language": "python"}],
+        # Record the evaluator's own runs, so they show on its Traces tab (the API default is off).
+        "is_tracing_disabled": False,
     }
 
 

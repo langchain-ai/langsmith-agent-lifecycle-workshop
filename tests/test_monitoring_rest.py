@@ -54,6 +54,7 @@ DOCUMENTED_RULE_FIELDS = {
     "add_to_dataset_id",
     "webhooks",
     "extend_only",
+    "is_tracing_disabled",
 }
 DOCUMENTED_CODE_EVALUATOR_FIELDS = {"code", "language"}
 
@@ -148,6 +149,7 @@ class BodyTest(RestTestCase):
                 "sampling_rate": 1.0,
                 "filter": "eq(is_root, true)",
                 "code_evaluators": [{"code": WRONG_RETURN_WINDOW_SOURCE, "language": "python"}],
+                "is_tracing_disabled": False,
             },
         )
 

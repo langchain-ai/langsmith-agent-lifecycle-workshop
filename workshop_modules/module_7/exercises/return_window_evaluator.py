@@ -33,7 +33,8 @@ def perform_eval(run, example=None):
     A run that failed has `error` set and empty outputs (`{}` or `None`). Do not raise on it.
 
     Return {"wrong_return_window": True} when the customer says the product was opened or used
-    and the reply gives a 30-day window, and {"wrong_return_window": False} otherwise.
+    and the reply gives a 30-day window but not the 14-day one, and {"wrong_return_window": False}
+    otherwise. A reply that names both windows is not flagged: a correct answer often contrasts them.
     True means a problem was found.
 
     `example` is not used here. LangSmith passes a second argument when the evaluator is tested

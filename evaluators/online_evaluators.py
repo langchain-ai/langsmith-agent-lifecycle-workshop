@@ -12,9 +12,9 @@ receives one run as a dictionary and returns a dictionary of feedback key to sco
 What it checks. TechHub's Return Policy (`data/documents/policies/return_policy.md`) gives
 unopened electronics 30 days from delivery and opened electronics 14 days. The check flags a
 root run when the customer says the product was opened or used and the agent's reply gives a
-30-day window. It is a heuristic on wording, costs no model call, and does not read the policy:
-a reply that mentions both windows, or a customer who uses other words for "opened", is outside
-what it can judge.
+30-day window without the 14-day one. It is a heuristic on wording, costs no model call, and does
+not read the policy. A reply that names both windows is not flagged, because a correct answer often
+contrasts the two; a customer who uses other words for "opened" is outside what it can judge.
 
 Polarity. `{"wrong_return_window": True}` means a problem was found. A score of True is not
 a pass here.
@@ -50,7 +50,8 @@ def perform_eval(run, example=None):
     opened electronics within 14 days.
 
     Returns {"wrong_return_window": True} when the customer says the product was opened or
-    used and the agent's reply gives a 30-day window, otherwise {"wrong_return_window": False}.
+    used and the agent's reply gives a 30-day window but not the 14-day one, otherwise
+    {"wrong_return_window": False}.
     True means a problem was found.
     """
 
@@ -96,9 +97,14 @@ def perform_eval(run, example=None):
         return {"wrong_return_window": False}
     reply = words_of(text_of(last))
 
+    def gives(numbers):
+        # "30 days", "thirty days", "30-day window": the number, then "day" or "days".
+        return any(a in numbers and b in ("day", "days") for a, b in zip(reply, reply[1:]))
+
+    # A correct reply often names both windows ("14 days for opened items; unopened ones get 30"),
+    # so a reply that also gives 14 days is not flagged. Only 30 days without 14 days is.
     says_opened = "opened" in question or "used" in question
-    gives_30_days = any(a in ("30", "thirty") and b in ("day", "days") for a, b in zip(reply, reply[1:]))
-    return {"wrong_return_window": says_opened and gives_30_days}
+    return {"wrong_return_window": says_opened and gives(("30", "thirty")) and not gives(("14", "fourteen"))}
 
 
 # The text that is pasted into a LangSmith Code Evaluator (or posted to the API). It is taken
