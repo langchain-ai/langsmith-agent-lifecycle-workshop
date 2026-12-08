@@ -167,6 +167,13 @@ class ContractTest(unittest.TestCase):
         reply = "Because your laptop has been opened, our Return Policy gives you 14 days from delivery to return it."
         self.assertEqual(wrong_return_window_evaluator(run_with(OPENED_QUESTION, reply)), NOT_FLAGGED)
 
+    def test_a_reply_that_names_both_windows_is_not_flagged(self):
+        for reply in (
+            "Opened items can be returned within 14 days of delivery; unopened ones get 30 days.",
+            "Unopened products have a 30-day window, but since yours is opened you have fourteen days.",
+        ):
+            self.assertEqual(wrong_return_window_evaluator(run_with(OPENED_QUESTION, reply)), NOT_FLAGGED, reply)
+
     def test_unopened_and_unused_are_not_opened_or_used(self):
         for question in (
             "My laptop is still unopened. How long do I have to return it?",
