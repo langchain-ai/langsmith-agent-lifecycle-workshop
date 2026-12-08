@@ -4,6 +4,12 @@
 # supervisor_hitl_sql_agent on every PR that touches agent-relevant code.
 # Fails the check (blocking merge) if the correctness pass rate drops below
 # the threshold in evals/run_ci_eval.py.
+#
+# `eval` is a required check on main, so the job runs on every PR. A required
+# check whose workflow is skipped by an `on: paths` filter never reports, which
+# left notebook-only PRs blocked. Instead, the first step compares the PR with
+# its base branch and, when no agent-relevant file changed, the job passes
+# without running the eval (and without calling the LLM Gateway).
 
 name: Eval Regression Gate
 
@@ -12,16 +18,6 @@ permissions:
 
 on:
   pull_request:
-    paths:
-      - 'agents/**'
-      - 'tools/**'
-      - 'evaluators/**'
-      - 'deployments/**'
-      - 'evals/**'
-      - 'config.py'
-      - 'workshop_modules/module_2/baseline_dataset.json'
-      - 'pyproject.toml'
-      - 'uv.lock'
 
 jobs:
   eval:
@@ -57,7 +53,27 @@ jobs:
       BRANCH_NAME: ${{ github.head_ref }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
-      - run: uv sync
-      - run: uv run python data/data_generation/build_vectorstore.py
-      - run: uv run python evals/run_ci_eval.py --threshold 0.8
+        with:
+          fetch-depth: 0  # the base branch is needed to list the PR's changed files
+      - name: Check for agent-relevant changes
+        id: changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Same list as the former `on: paths` filter, plus this workflow file.
+          relevant='^(agents/|tools/|evaluators/|deployments/|evals/|config\.py$|workshop_modules/module_2/baseline_dataset\.json$|pyproject\.toml$|uv\.lock$|\.github/workflows/eval-regression\.yml$)'
+          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          if printf '%s\n' "$changed" | grep -qE "$relevant"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No agent-relevant files changed, so the eval was skipped and the check passes." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v4
+      - if: steps.changes.outputs.run == 'true'
+        run: uv sync
+      - if: steps.changes.outputs.run == 'true'
+        run: uv run python data/data_generation/build_vectorstore.py
+      - if: steps.changes.outputs.run == 'true'
+        run: uv run python evals/run_ci_eval.py --threshold 0.8
