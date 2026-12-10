@@ -290,6 +290,7 @@ model.with_structured_output(OutputSchema)
 - Pass `min_start_time` to every `client.runs.query` call (it looks back one day by default and the seed's timestamps go back about 20 hours), and `session_id` (the project id) to every `create_feedback` call
 - Never put `LANGSMITH_AGENT_ID` or `LANGSMITH_AGENT_ENVIRONMENT` next to `LANGSMITH_PROJECT`: with both set, the SDK traces nothing. An agent-based workspace uses `TECHHUB_AGENT_ID`, and `utils/trace_upload.py` resolves it to the project behind the agent's environment
 - Seed data is synthetic. The one email address in it is on the reserved `example.com` domain; keep it that way
+- Section 4's live Gateway cell (`GATEWAY_LIVE = True`) sends `LANGSMITH_GATEWAY_API_KEY`, else `LANGSMITH_API_KEY`; it never reads `GATEWAY_ENV_FILE`. A workspace with no provider secret returns 424, so export `LANGSMITH_GATEWAY_API_KEY` from the gateway env file's `LC_GATEWAY_KEY` before starting Jupyter. In the UI, evaluators and the Playground must use a custom model configuration that routes through the Gateway, not a built-in OpenAI or Anthropic model
 
 ### Module 3: Deployment & Production
 - Section 1: Online evaluation, annotation queues, automation rules

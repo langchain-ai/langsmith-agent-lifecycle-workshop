@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# The repository root .gitignore ignores lib/ (Python packaging); this app keeps its source in src/lib.
+!src/lib/

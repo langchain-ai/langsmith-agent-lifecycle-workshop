@@ -1,0 +1,7 @@
+{
+  "name": "TechHub support: what customers ask and where the agent fails",
+  "summary_prompt": "Summarize this customer support conversation for the TechHub store: what the customer wanted (order status, returns and refunds, product questions, account), whether the agent resolved it, and any error or wrong policy answer. Conversation: {{run.inputs}} Agent reply: {{run.outputs}} Error: {{run.error}} Feedback: {{run.feedback}}",
+  "last_n_hours": 168,
+  "filter": "eq(is_root, true)",
+  "model": "openai"
+}

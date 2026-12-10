@@ -21,6 +21,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# Custom apps keep their TypeScript helpers in src/lib
+!workshop_modules/module_7/demo/*/src/lib/
 lib64/
 parts/
 sdist/
