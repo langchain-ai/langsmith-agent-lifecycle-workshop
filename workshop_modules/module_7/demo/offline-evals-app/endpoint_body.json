@@ -1,0 +1,14 @@
+{
+  "assistant_id": "techhub-support",
+  "input": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "{{input}}"
+      }
+    ]
+  },
+  "context": {
+    "customer_id": "{{customer_id}}"
+  }
+}
