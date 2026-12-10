@@ -204,6 +204,11 @@ The hill-climbing loop of Module 4 on one synthetic day of production traffic of
 - Which control stops which of the day's five problems; the audit log, roles and Custom Apps
 - The optional live Gateway cell is the only cell in the module that can spend model tokens; it needs a Gateway key and its flag switched on
 
+**Bonus: Support QA review desk** ([notebook](module_7/bonus_support_qa_review_desk.ipynb))
+- Build a Custom App so a support lead can review agent replies and record feedback without navigating traces or evaluations
+- Practice the reviewer handoff offline, or deploy to a Plus or Enterprise training workspace and verify feedback on the original run
+- Regenerate with `uv run python scripts/notebook_builders/build_support_qa.py`
+
 ---
 
 ## Key Concepts Covered
