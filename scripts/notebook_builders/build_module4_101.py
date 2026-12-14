@@ -289,7 +289,7 @@ for path, data in files.items():
 A **subagent** is a specialist the main agent calls through the `task` tool. Each runs in its **own context window** and returns only its final answer, so dozens of search results never clutter the main agent's context.
 
 TechHub's pricing agent has two specialists:
-- `market-researcher`: web search plus a `think_tool` reflection step; returns retailer, price, sale or regular, URL
+- `market-researcher`: web search plus a `think_tool` reflection step; returns retailer, price, sale or regular (with the regular price when a sale page shows it), URL
 - `catalog-analyst`: TechHub catalog only
 
 Independent `task` calls can run in parallel.
@@ -326,7 +326,7 @@ market_researcher = {
 - Use web search. Aim for 3+ major US retailers (for example Amazon, Best Buy, the manufacturer's store).
 - After each search, call think_tool: what you found, what's missing, and whether to stop.
 - Budget: at most 3 search rounds. Stop early once you have 3 prices with URLs.
-- Return a short list: retailer, price, sale or regular, URL. Never invent prices; say "no reliable price found".""",
+- Return a short list: retailer, price, sale or regular, URL. For a sale price, also give the regular price if the page shows it. Never invent prices; say "no reliable price found".""",
     "model": subagent_llm,
     "tools": [web_search_tool(DEEP_AGENT_SMALL_MODEL), think_tool],
 }

@@ -6,7 +6,7 @@ Read this after the market research is back and before you flag anything. The ru
 
 - Use new, US-retail listings only. Ignore refurbished, open-box, used, and marketplace (third-party seller) listings if a researcher returned any.
 - Ignore listings a researcher marked out of stock.
-- Use the **regular** price for the median. Use the sale price only if every listing you found is on sale, and say so in the report.
+- A sale listing is still a usable price. Use its regular price for the median when the listing shows one; otherwise use the sale price and mark it `(sale)` in the report.
 - With fewer than 3 usable prices, don't flag. Write `insufficient data` in the Flag column.
 
 ## The median and the gap
