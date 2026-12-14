@@ -11,8 +11,9 @@ It shows the core Deep Agents building blocks on the TechHub data:
 - `AGENTS.md` + a skill, loaded from `agents/pricing_research/` at `/harness/`
 - Human-in-the-loop on `propose_price_change`
 - A multi-model harness: subagents run on a smaller model (DEEP_AGENT_SMALL_MODEL)
-- A research budget (AGENTS.md caps + a `think_tool` reflection step) and
-  fault-tolerance middleware (retries, fallback, call limits)
+- A research budget (AGENTS.md caps + a `think_tool` reflection step), a provider-side
+  cap on web searches (MAX_WEB_SEARCHES_PER_CALL), and fault-tolerance middleware
+  (retries, fallback, call limits)
 
 Web search uses the model provider's built-in search tool (no Tavily key needed).
 The research budget, reflection step, and numbered citations follow the
@@ -41,17 +42,38 @@ HARNESS_DIR = Path(__file__).parent / "pricing_research"
 # ============================================================================
 
 
+# Hard cap on built-in web searches per model call. The provider runs these searches
+# inside the model call (server-side), so ToolCallLimitMiddleware never sees them: it only
+# counts tool calls the agent loop executes. The prompt's "at most 3 search rounds" is a
+# request; this cap is what the provider enforces.
+#   - Anthropic: `max_uses` on the web search tool. Extra searches return a
+#     `max_uses_exceeded` error result (platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool).
+#   - OpenAI (Responses API): the `max_tool_calls` request parameter, which caps all built-in
+#     tool calls in one response; further calls are ignored. Set on the model in _chat_model().
+#   - Google Gemini: no per-request cap on Google Search grounding is documented, so there is
+#     no enforcement there; only the prompt budget and the call limits apply.
+MAX_WEB_SEARCHES_PER_CALL = 3
+
+
 def web_search_tool(model: str) -> dict:
-    """The provider's built-in (server-side) web search tool for a model string."""
+    """The provider's built-in (server-side) web search tool for a model string.
+
+    Anthropic's tool carries the MAX_WEB_SEARCHES_PER_CALL cap itself. OpenAI's cap is a
+    request parameter (see _chat_model). Gemini's Google Search has no documented cap.
+    """
     provider = model.split(":", 1)[0]
     if provider == "anthropic":
         # The 20260209 version (dynamic filtering) needs Sonnet/Opus 4.6+ or a 5.x model;
         # Haiku 4.5 rejects it with a 400 (tested 2026-10-29). Older models use 20250305.
         newer = any(tag in model for tag in ("sonnet-4-6", "opus-4-6", "sonnet-5", "opus-5"))
-        return {"type": "web_search_20260209" if newer else "web_search_20250305", "name": "web_search"}
+        return {
+            "type": "web_search_20260209" if newer else "web_search_20250305",
+            "name": "web_search",
+            "max_uses": MAX_WEB_SEARCHES_PER_CALL,
+        }
     if provider in ("google_genai", "google"):
-        return {"google_search": {}}
-    return {"type": "web_search"}  # OpenAI (Responses API)
+        return {"google_search": {}}  # no per-request cap available
+    return {"type": "web_search"}  # OpenAI (Responses API); capped by max_tool_calls
 
 
 @tool
@@ -116,8 +138,15 @@ MARKET_RESEARCHER_PROMPT = """You research current US market prices for one cons
 
 
 def _chat_model(model_name: str):
-    """Chat model for a model string. OpenAI's built-in web search needs the Responses API."""
-    kwargs = {"use_responses_api": True} if model_name.startswith("openai:") else {}
+    """Chat model for a model string.
+
+    OpenAI's built-in web search needs the Responses API. Its search cap is the
+    `max_tool_calls` request parameter (built-in tool calls per response), which
+    langchain-openai passes through from `model_kwargs`.
+    """
+    kwargs = {}
+    if model_name.startswith("openai:"):
+        kwargs = {"use_responses_api": True, "model_kwargs": {"max_tool_calls": MAX_WEB_SEARCHES_PER_CALL}}
     return init_chat_model(model_name, **kwargs)
 
 

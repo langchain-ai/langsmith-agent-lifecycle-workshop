@@ -7,7 +7,8 @@ delegation; this factory layers the TechHub-specific harness choices on top:
 
 - AGENTS.md, skills, and an org policy loaded from `agents/deep_support/`
   under `/harness/` (read-only to the agent)
-- Per-customer long-term memory under `/memories/` (StoreBackend)
+- Per-customer long-term memory under `/memories/` and per-customer skills under
+  `/customer-skills/` (StoreBackend, namespaced by the verified customer; skills read-only)
 - Customer-scope guard and PII redaction middleware (input, output, and tool results)
 - A human-approved `request_refund` tool
 - Fault-tolerance middleware (retries, a cross-provider fallback to Claude, call
@@ -80,9 +81,12 @@ PRODUCT_POLICY_SPECIALIST = {
 # Tools that always pause for a person, whatever any classifier says.
 INTERRUPT_ON = {"request_refund": True}
 
-# The org-wide harness assets are read-only to the agent.
+# Read-only to the agent: the org-wide harness assets, and the per-customer skills the
+# application provisions. A skill the agent could write would be a stored prompt injection:
+# one conversation could plant instructions that load into every later one.
 HARNESS_PERMISSIONS = [
     FilesystemPermission(operations=["write"], paths=["/harness/**"], mode="deny"),
+    FilesystemPermission(operations=["write"], paths=["/customer-skills/**"], mode="deny"),
 ]
 
 DEFAULT_RUBRIC = """A good TechHub support reply:
@@ -182,21 +186,26 @@ def _general_purpose(model, middleware: list) -> dict:
     return {**GENERAL_PURPOSE_SUBAGENT, "model": model, "tools": [], "middleware": middleware}
 
 
-def _customer_namespace(runtime) -> tuple[str, ...]:
-    """Scope long-term memory to the verified customer.
+def customer_namespace(runtime, kind: str = "memories") -> tuple[str, ...]:
+    """Store namespace for one verified customer's files of one kind ("memories" or "skills").
 
-    With no verified customer, memory is scoped to the conversation (thread). A shared
-    "anonymous" bucket would let one unverified user plant notes that the next one loads.
+    The namespace comes from the runtime context the application sets, never from the
+    conversation. With no verified customer, files are scoped to the conversation (thread):
+    a shared "anonymous" bucket would let one unverified user plant notes the next one loads.
+
+    `kind` is the last segment so each route gets its own namespace. CompositeBackend strips
+    the route prefix, so with a shared namespace `/memories/x.md` and `/customer-skills/x.md`
+    would both be the store key `/x.md`: the same file.
     """
     context = getattr(runtime, "context", None)
     customer_id = (
         context.get("customer_id") if isinstance(context, dict) else getattr(context, "customer_id", None)
     )
     if customer_id:
-        return ("techhub", customer_id)
+        return ("techhub", customer_id, kind)
     info = getattr(runtime, "execution_info", None)
     # Callers may pass a UUID as the thread_id (LangGraph accepts it); store namespaces must be strings
-    return ("techhub", "anonymous", str(getattr(info, "thread_id", None) or "no-thread"))
+    return ("techhub", "anonymous", str(getattr(info, "thread_id", None) or "no-thread"), kind)
 
 
 # ============================================================================
@@ -312,11 +321,17 @@ def create_deep_support_agent(
             stack += _pii_middleware()
         return stack
 
+    # Memory architecture: one virtual filesystem, routed by path prefix to where each kind
+    # of file lives and who owns it.
     backend = CompositeBackend(
-        default=StateBackend(),
+        default=StateBackend(),  # scratch files: this thread only
         routes={
+            # org-owned AGENTS.md, skills, policies (read-only)
             "/harness/": FilesystemBackend(root_dir=HARNESS_DIR, virtual_mode=True),
-            "/memories/": StoreBackend(namespace=_customer_namespace),
+            # what the agent learns about one customer (read-write)
+            "/memories/": StoreBackend(namespace=lambda rt: customer_namespace(rt, "memories")),
+            # skills the application provisions for one customer (read-only)
+            "/customer-skills/": StoreBackend(namespace=lambda rt: customer_namespace(rt, "skills")),
         },
     )
 
@@ -340,7 +355,9 @@ def create_deep_support_agent(
             _general_purpose(small_llm, specialist_middleware({"tools": []})),
         ],
         "memory": ["/harness/AGENTS.md"],
-        "skills": ["/harness/skills/"],
+        # On a name clash the later source wins, so org skills go last: a customer skill
+        # can add a procedure but never replace an org one such as returns-and-warranty.
+        "skills": ["/customer-skills/", "/harness/skills/"],
         "backend": backend,
         "permissions": HARNESS_PERMISSIONS,
         "middleware": middleware,

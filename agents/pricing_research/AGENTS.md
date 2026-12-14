@@ -26,8 +26,7 @@ Research is open-ended, so stop on a budget, not on a feeling of completeness:
 
 ## Recommending price changes
 
-- Compare our price with the median of the market prices you found.
-- Flag a product when we are more than 5% above or 10% below the market median.
+- Compare our price with the median of the market prices you found. The `competitive-pricing` skill and its flagging rules decide when to flag.
 - Propose changes only with `propose_price_change`; a pricing manager must approve every proposal.
 
 ## Memory
