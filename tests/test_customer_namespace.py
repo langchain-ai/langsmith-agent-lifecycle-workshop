@@ -7,7 +7,7 @@ import unittest
 import uuid
 from types import SimpleNamespace
 
-from agents.deep_support_agent import SupportContext, _customer_namespace
+from agents.deep_support_agent import SupportContext, customer_namespace
 
 
 def runtime(customer_id=None, thread_id=None):
@@ -16,16 +16,16 @@ def runtime(customer_id=None, thread_id=None):
 
 class CustomerNamespaceTest(unittest.TestCase):
     def test_verified_customer(self):
-        self.assertEqual(_customer_namespace(runtime("CUST-003", uuid.uuid4())), ("techhub", "CUST-003"))
+        self.assertEqual(customer_namespace(runtime("CUST-003", uuid.uuid4())), ("techhub", "CUST-003", "memories"))
 
     def test_anonymous_with_uuid_thread_id(self):
         thread_id = uuid.uuid4()
-        namespace = _customer_namespace(runtime(thread_id=thread_id))
-        self.assertEqual(namespace, ("techhub", "anonymous", str(thread_id)))
+        namespace = customer_namespace(runtime(thread_id=thread_id))
+        self.assertEqual(namespace, ("techhub", "anonymous", str(thread_id), "memories"))
         self.assertTrue(all(isinstance(part, str) for part in namespace))
 
     def test_anonymous_without_thread(self):
-        self.assertEqual(_customer_namespace(runtime()), ("techhub", "anonymous", "no-thread"))
+        self.assertEqual(customer_namespace(runtime(), "skills"), ("techhub", "anonymous", "no-thread", "skills"))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,8 @@ description: Produce a competitive pricing report comparing TechHub's catalog pr
 
 1. Get our current prices for the requested products or category from the `catalog-analyst`.
 2. For each product, ask the `market-researcher` for current prices at 3+ major US retailers (for example Amazon, Best Buy, the manufacturer's store), with URLs and whether each is a sale price.
-3. For each product compute: market median, our price, and the gap (`(ours - median) / median`).
-4. Flag products more than 5% above or 10% below the median.
+3. **When the research is back, read `references/flagging-rules.md` (next to this file) before you flag anything.** It says which of the researchers' prices count, how to compute the median and gap, and the override rules that beat the thresholds. Apply these rules yourself; don't pass them on to the researchers.
+4. For each product, compute the median and gap and set the flag exactly as the rules say. Quote the rule you applied when an override fires.
 5. Write the report to `/reports/<category>_pricing.md`.
 
 ## Report format
