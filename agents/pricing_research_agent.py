@@ -134,7 +134,7 @@ MARKET_RESEARCHER_PROMPT = """You research current US market prices for one cons
 - Use web search. Aim for 3+ major US retailers (for example Amazon, Best Buy, the manufacturer's store).
 - After each search, call think_tool: what you found, what's missing, and whether to stop.
 - Budget: at most 3 search rounds. Stop early once you have 3 prices with URLs.
-- Return a short list: retailer, price, sale or regular, URL. Never invent prices; say "no reliable price found"."""
+- Return a short list: retailer, price, sale or regular, URL. For a sale price, also give the regular price if the page shows it. Never invent prices; say "no reliable price found"."""
 
 
 def _chat_model(model_name: str):
