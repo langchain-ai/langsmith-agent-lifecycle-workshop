@@ -117,7 +117,7 @@ Advanced (L200) modules build on the same TechHub agent:
 
 4. **Module 4: Deep Agents 101 → 201** - A pricing research deep agent (101), then harness engineering on the support agent: context, middleware, dynamic subagents, verification (201)
 5. **Module 5: Advanced Evaluation** - Module 2's evaluation path on the deep agent (baseline, eval-driven development, judge alignment, Jev as a judge), then Harbor evals in sandboxes
-6. **Module 6: Deploying Agents into Production** - Managed Deep Agents, Agent Server runtime, and sandboxes
+6. **Module 6: Deploying Agents into Production** - LangSmith Managed Agents as a stepped lab: build, sandbox, deploy, runtime concepts, a chat app and webhook channel, schedules, memory, and Harbor evals
 7. **Module 7: Monitoring, Governance & Self-Improvement** - Online evaluators, alerts and routing, Insights, Engine, trace masking, and LLM Gateway policies on one synthetic day of the deep agent's production traffic. Runs with no API key
 
 There are two learning paths: Modules 1 to 3 build and evaluate a supervisor multi-agent system, and Modules 4 to 7 do the same for a deep agent. Module 5 deliberately mirrors Module 2 on the deep agent, so most people take one path or the other.
@@ -142,7 +142,7 @@ langsmith-agent-lifecycle-workshop/
 │   ├── module_3/            # Deployment & Continuous Improvement (3 sections)
 │   ├── module_4/            # Deep Agents 101 (1 section) + 201 harness engineering (2 sections)
 │   ├── module_5/            # Advanced evaluation on the deep agent (5 sections)
-│   ├── module_6/            # Deploying to production: MDA, runtime, sandboxes (2 sections)
+│   ├── module_6/            # Deploying to production: Managed Agents (stepped guide, 2 notebooks, app/)
 │   └── module_7/            # Monitoring, governance, self-improvement (4 sections, no key needed)
 │
 ├── managed_agent/           # Module 6: the TechHub agent as a Managed Deep Agent (own uv project)

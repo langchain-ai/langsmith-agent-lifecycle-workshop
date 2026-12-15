@@ -1,6 +1,6 @@
 # Harbor evals for the TechHub managed agent
 
-[Managed Deep Agents evals](https://docs.langchain.com/langsmith/python/managed-deep-agents-evals)
+[Managed Agents evals](https://docs.langchain.com/langsmith/python/managed-agents-evals)
 are [Harbor](https://www.harborframework.com/docs/tasks) tasks. Each direct child of `evals/` with
 an `instruction.md` and `tests/` is one task. Harbor builds the task's container, the MDA adapter
 installs the compiled agent into it and runs `sandbox/setup.sh`, the agent answers
@@ -18,7 +18,8 @@ whose `claims` become the caller's verified identity, the way a signed-in custom
 
 ## Run
 
-Requires `uv`, plus Docker unless you use `--env langsmith` (below). From `managed_agent/`:
+Requires `uv`; no Docker. `harbor-job.json` runs each trial in its own LangSmith sandbox
+(`environment.type: langsmith`). From `managed_agent/`:
 
 ```bash
 uv run mda evals init          # once; already done, it keeps evals/harbor-job.json
@@ -26,7 +27,7 @@ uv run mda evals init          # once; already done, it keeps evals/harbor-job.j
 HARBOR_LANGSMITH_DATASET=mda-techhub-support-evals \
 PYTHONPATH=.mda/evals/harbor-adapter \
 uv run --no-project --env-file .env --python 3.12 --with 'harbor[langsmith]==0.21.0' harbor run \
-  --config evals/harbor-job.json --yes \
+  --config evals/harbor-job.json --yes -n 4 \
   --plugin mda_harbor.job_plugin:MDAJobPlugin \
   --plugin mda_harbor.langsmith_plugin:LangSmithPlugin
 
@@ -38,8 +39,12 @@ uv run --no-project --python 3.12 --with 'harbor[langsmith]==0.21.0' harbor view
   project's `.venv` on 3.12 whenever it was created on another version (for example 3.14), the
   recorded path disappears, and the job plugin stops in `_validate_runtime_paths` before any trial
   runs. If that already happened, run `uv sync --python 3.14` and `uv run mda evals init` again.
-- **No Docker.** Add `--env langsmith` (and optionally `--ek delete_after_stop_seconds=600`) to run
-  each trial in a LangSmith sandbox built from the task's `environment/Dockerfile`.
+- **Parallel.** `-n 4` (and `n_concurrent_trials` in `harbor-job.json`) starts all four trials at
+  once, one sandbox each, so the job takes about as long as the slowest task: 2 min 45 s for all
+  four on 2026-12-15. Set `-n` to the number of trials (tasks times `-k` attempts).
+- **Local Docker instead.** Add `--env docker` to build each task's `environment/Dockerfile`
+  locally. The LangSmith sandbox is built from the same Dockerfile and is deleted 600 seconds
+  after the trial stops (`delete_after_stop_seconds`).
 - **One task.** Add `-p evals -i <task-name>`. `-i` needs `-p` even though the job config
   already lists the dataset.
 
@@ -59,7 +64,7 @@ LangSmith plugin records the runs in the `HARBOR_LANGSMITH_DATASET` dataset.
   `for t in */tests; do cp _shared/mda_result.py _shared/test.sh "$t/"; done`.
 - **One score per check.** `report()` writes `/logs/verifier/reward.json`: the overall `reward`
   plus a 0/1 score per check. The LangSmith plugin records each key as feedback, so a failed run
-  shows which check failed. (With `--env langsmith`, the verifier's stdout isn't downloaded.)
+  shows which check failed. (In a LangSmith sandbox, the verifier's stdout isn't downloaded.)
   `test.sh` deletes any reward file before `verify.py` runs, since the agent ran in the same
   container.
 - **Invalid vs failed.** A missing `result.json` makes `verify.py` exit 2 and write

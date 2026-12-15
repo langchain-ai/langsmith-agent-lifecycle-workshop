@@ -1,10 +1,13 @@
 {
   "jobs_dir": ".mda/evals/jobs",
   "n_attempts": 1,
-  "n_concurrent_trials": 1,
+  "n_concurrent_trials": 4,
   "quiet": false,
   "environment": {
-    "type": "docker"
+    "type": "langsmith",
+    "kwargs": {
+      "delete_after_stop_seconds": 600
+    }
   },
   "agents": [
     {
@@ -33,6 +36,7 @@
         "LANGSMITH_API_KEY": "${LANGSMITH_API_KEY:-}",
         "LANGSMITH_ENDPOINT": "${LANGSMITH_ENDPOINT:-}",
         "LANGSMITH_GATEWAY_API_KEY": "${LANGSMITH_GATEWAY_API_KEY:-}",
+        "LANGSMITH_GATEWAY": "${LANGSMITH_GATEWAY:-}",
         "LANGSMITH_API_KEY_GATEWAY": "${LANGSMITH_API_KEY_GATEWAY:-}",
         "LC_GATEWAY_KEY": "${LC_GATEWAY_KEY:-}",
         "LANGSMITH_SANDBOX_API_KEY": "${LANGSMITH_SANDBOX_API_KEY:-}",
