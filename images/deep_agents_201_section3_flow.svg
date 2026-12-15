@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="580" viewBox="0 0 1500 580" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1b1b"/></marker></defs>
+<rect width="1500" height="580" fill="#ffffff"/>
+<text x="40" y="48" font-size="24" fill="#1b1b1b" font-weight="bold" text-anchor="start">Section 3: Orchestration and verification</text>
+<text x="40" y="76" font-size="15" fill="#555" font-weight="normal" text-anchor="start">The same support agent works a 12-ticket inbox. Dashed boxes are optional (stretch and bonus).</text>
+<rect x="40" y="110" width="250" height="140" rx="12" fill="#ffffff" stroke="#495057" stroke-width="2"/>
+<text x="56" y="140" font-size="14" fill="#495057" font-weight="bold" text-anchor="start">1</text>
+<text x="165.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">The support</text>
+<text x="165.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">inbox</text>
+<text x="165.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">12 tickets from the</text>
+<text x="165.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Module 2 dataset</text>
+<line x1="290" y1="180.0" x2="330" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="330" y="110" width="250" height="140" rx="12" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="346" y="140" font-size="14" fill="#2f9e44" font-weight="bold" text-anchor="start">2</text>
+<text x="455.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Async</text>
+<text x="455.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">subagents</text>
+<text x="455.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Price research runs in the</text>
+<text x="455.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">background on Agent Server</text>
+<line x1="580" y1="180.0" x2="620" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="620" y="110" width="250" height="140" rx="12" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="636" y="140" font-size="14" fill="#e8590c" font-weight="bold" text-anchor="start">3</text>
+<text x="745.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Verification</text>
+<text x="745.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">loop</text>
+<text x="745.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">RubricMiddleware grades</text>
+<text x="745.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">and the agent revises</text>
+<line x1="870" y1="180.0" x2="910" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="910" y="110" width="250" height="140" rx="12" fill="#fff0f6" stroke="#c2255c" stroke-width="2"/>
+<text x="926" y="140" font-size="14" fill="#c2255c" font-weight="bold" text-anchor="start">4</text>
+<text x="1035.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Multi-model</text>
+<text x="1035.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">harness</text>
+<text x="1035.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Big model plans, small</text>
+<text x="1035.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">model runs specialists</text>
+<line x1="1160" y1="180.0" x2="1200" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="1200" y="110" width="250" height="140" rx="12" fill="#f1f3f5" stroke="#495057" stroke-width="2"/>
+<text x="1216" y="140" font-size="14" fill="#495057" font-weight="bold" text-anchor="start">5</text>
+<text x="1325.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Loop</text>
+<text x="1325.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">engineering</text>
+<text x="1325.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Agent, verification, event</text>
+<text x="1325.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">and hill-climbing loops</text>
+<path d="M1325.0,250 L1325.0,285 L165.0,285 L165.0,318" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="40" y="320" width="250" height="140" rx="12" fill="#ebfbee" stroke="#2f9e44" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="56" y="350" font-size="14" fill="#2f9e44" font-weight="bold" text-anchor="start">A</text>
+<text x="165.0" y="375" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Dynamic</text>
+<text x="165.0" y="395" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">subagents</text>
+<text x="165.0" y="428" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Orchestration as code</text>
+<text x="165.0" y="445" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">in the interpreter</text>
+<line x1="290" y1="390.0" x2="330" y2="390.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="330" y="320" width="250" height="140" rx="12" fill="#ebfbee" stroke="#2f9e44" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="346" y="350" font-size="14" fill="#2f9e44" font-weight="bold" text-anchor="start">B</text>
+<text x="455.0" y="375" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Interpreter</text>
+<text x="455.0" y="395" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">subagent</text>
+<text x="455.0" y="428" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Many tool calls in one</text>
+<text x="455.0" y="445" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">script</text>
+<line x1="580" y1="390.0" x2="620" y2="390.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="620" y="320" width="250" height="140" rx="12" fill="#fff0f6" stroke="#c2255c" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="636" y="350" font-size="14" fill="#c2255c" font-weight="bold" text-anchor="start">C</text>
+<text x="745.0" y="375" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Measure</text>
+<text x="745.0" y="395" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">multi-model</text>
+<text x="745.0" y="428" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Tokens and time, single</text>
+<text x="745.0" y="445" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">vs multi-model</text>
+<line x1="870" y1="390.0" x2="910" y2="390.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="910" y="320" width="250" height="140" rx="12" fill="#fff4e6" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="926" y="350" font-size="14" fill="#e8590c" font-weight="bold" text-anchor="start">Bonus</text>
+<text x="1035.0" y="375" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Decision</text>
+<text x="1035.0" y="395" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">model (Jev)</text>
+<text x="1035.0" y="428" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Routing and a tool-safety</text>
+<text x="1035.0" y="445" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">gate. Off by default</text>
+<rect x="40" y="540" width="18" height="18" rx="12" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="66" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Delegation</text>
+<rect x="186" y="540" width="18" height="18" rx="12" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="212" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Steering and verification</text>
+<rect x="452" y="540" width="18" height="18" rx="12" fill="#fff0f6" stroke="#c2255c" stroke-width="2"/>
+<text x="478" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Model</text>
+<rect x="558" y="540" width="18" height="18" rx="12" fill="#f1f3f5" stroke="#495057" stroke-width="2"/>
+<text x="584" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">All layers</text>
+</svg>
