@@ -159,21 +159,16 @@ Module 2's evaluation path, repeated on the Module 4 deep agent, then Harbor eva
 
 ## Module 6: Deploying Agents into Production
 
-Run the Module 4 agent as a Managed Deep Agent (`managed_agent/`). Requires a LangSmith Cloud workspace (GCP US/EU/APAC or AWS US) with MDA public beta access, and `mda deploy` (see `managed_agent/README.md`).
+Put the Module 4 agent into production with LangSmith Managed Agents (formerly Managed Deep Agents). A stepped walkthrough of `managed_agent/`: follow [`module_6/README.md`](module_6/README.md). Every step runs as written and ends with a checkpoint. Needs a LangSmith workspace with Managed Agents access. Core steps take about an hour (90 minutes with slides); steps 5 to 7 are extras for a two-hour session.
 
-**Section 1: Managed Deep Agents** (`module_6/section_1_managed_deep_agents.ipynb`)
-- From `create_deep_agent` to `define_deep_agent`: what moves where
-- Project anatomy, `mda dev` and `mda deploy`, the LLM Gateway model string
-- Calling the deployed agent with a verified customer as run context
-- Production guardrails MDA doesn't add for you; identity claims vs run context
-- Human-in-the-loop over the API; Context Hub, ops-only agent memory, and schedules
-
-**Section 2: Runtime and Sandboxes** (`module_6/section_2_runtime_and_sandboxes.ipynb`)
-- Agent Server primitives: assistants, threads, runs, streaming
-- Per-thread sandboxes provisioned by `setup.sh` snapshots
-- A default-deny egress allowlist, demonstrated with a blocked request
-- Why customer data stays out of the sandbox, and a sandbox security checklist
-- Harbor evals before you ship: correctness, authorization, and grounding tasks (`managed_agent/evals/`)
+1. **Read and run the agent**: `define_deep_agent`, instructions and skills, the scope guard, refund approval, `mda dev`
+2. **Its sandbox**: a per-thread sandbox with public data only and a default-deny egress list
+3. **Deploy and call it** (`module_6/step_3_deploy_and_call.ipynb`): Agent Server runtime concepts (assistants, threads, runs, checkpoints, interrupts, durable execution) and identity, with two customers on one deployment
+4. **Call it from an app**: a Streamlit chat app with refund approval; extra: a signed helpdesk webhook through an HTTP channel
+5. **Schedule a job** (extra): a weekday ops digest as a cron
+6. **Add memory** (extra): shared agent memory, mounted for ops runs only
+7. **Evaluate with Harbor** (extra, `module_6/step_7_evaluate_with_harbor.ipynb`): four tasks in parallel LangSmith sandboxes
+8. **Clean up**
 
 ---
 

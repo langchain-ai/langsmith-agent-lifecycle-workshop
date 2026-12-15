@@ -1,4 +1,12 @@
-"""Build Module 6 notebooks (Deploying agents into production) for the TechHub workshop.
+"""Build the Module 6 notebooks (LangSmith Managed Agents) for the TechHub workshop.
+
+Module 6 is a stepped walkthrough of managed_agent/: workshop_modules/module_6/README.md is the
+guide, and two steps happen in a notebook. Both run top to bottom with no edits:
+
+    step_3_deploy_and_call.ipynb        Agent Server runtime concepts on your deployment: assistants,
+                                        threads, runs, streaming, checkpoints, refund approval over the
+                                        API, durable threads, two customers and identity, the sandbox
+    step_7_evaluate_with_harbor.ipynb   (extra) Harbor evals in parallel LangSmith sandboxes
 
 Usage (from the repo root):
     uv run python scripts/notebook_builders/build_module6.py workshop_modules/module_6
@@ -32,22 +40,24 @@ def save(name, cells):
     print("wrote", OUT / name, len(cells), "cells")
 
 
+# Step 3 calls your deployment, so setup stops here without one.
 SETUP = code('''
 import os
+import sys
 import warnings
 from pathlib import Path
 
-from dotenv import dotenv_values, load_dotenv
+from dotenv import load_dotenv
 from langgraph_sdk import get_client
 
-load_dotenv()
+load_dotenv("../../.env")
 warnings.filterwarnings("ignore", category=UserWarning)
 
-PROJECT = Path("../../managed_agent")
+PROJECT = Path("../../managed_agent").resolve()
 DEPLOYMENT_URL = os.environ.get("MDA_DEPLOYMENT_URL")
-assert DEPLOYMENT_URL, "Run `mda deploy` in managed_agent/ and set MDA_DEPLOYMENT_URL in .env"
+assert DEPLOYMENT_URL, "Run `uv run mda deploy` in managed_agent/ (step 3 of the guide) and set MDA_DEPLOYMENT_URL in the repo root .env"
 
-# MDA's identity.py authenticates callers with a LangSmith API key
+# identity.py authenticates callers with a LangSmith API key
 client = get_client(url=DEPLOYMENT_URL, api_key=os.environ["LANGSMITH_API_KEY"])
 print("Agent Server:", DEPLOYMENT_URL)
 ''')
@@ -75,380 +85,104 @@ async def ask(question, customer_id=None, thread_id=None, role=None):
 ''')
 
 # ============================================================================
-# SECTION 1
+# STEP 3: DEPLOY AND CALL
 # ============================================================================
-s1 = [
+s3 = [
     md('''
-# Module 6, Section 1: Managed Deep Agents
+# Module 6, Step 3: Deploy and Call Your Agent
 
-In this section, we'll put the TechHub customer support agent into production with **Managed Deep Agents (MDA)**. The agent is built on [Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview), LangChain's open-source agent harness. MDA runs that harness on LangSmith: you describe the agent as files in a folder, and LangSmith provides the server, persistence, sandbox, memory, schedules, and sign-in.
+**Previously.** In Module 4 you built the TechHub support agent with `create_deep_agent`, and in Module 5 you
+evaluated it. In steps 1 and 2 of this module you walked through the same agent as a Managed Agents project
+(`managed_agent/`), ran it with `mda dev`, and saw its sandbox. Then you deployed it with `mda deploy`.
 
-If you did Module 4, this is the same support agent you built there with `create_deep_agent`.
+**Today.** The agent now runs on **LangSmith Agent Server**. This notebook calls it the way an application would, and
+uses each call to explain one runtime concept:
 
-We'll cover:
-1. **From Deep Agents to Managed Deep Agents**: what moves where, from `create_deep_agent` to `define_deep_agent`
-2. **Project anatomy**: an agent is a directory
-3. **Local dev and deploy**: `mda dev` → `mda deploy`
-4. **Call the deployed agent** with the LangGraph SDK, with a verified customer as run context
-5. **Human-in-the-loop over the API**
-6. **Context Hub, memory, and schedules**
+1. **Assistants**: what you call
+2. **Threads and runs**: where a conversation lives, and the ways to start one
+3. **Interrupts**: a refund that waits for a person, approved or rejected over the API
+4. **Durable threads**: the conversation lives on the server, not in this notebook
+5. **Two customers, one agent**: who the caller is, and what each one may see
+6. **The sandbox, deployed**: the real per-thread sandbox, and its egress rules
 
+**Next.** Step 4 puts a chat app in front of the same API. Module 7 watches this agent's production traces.
+
+You need `MDA_DEPLOYMENT_URL` in the repo root `.env` (the URL `mda deploy` printed).
 '''),
     md("## Setup"),
     SETUP,
     HELPERS,
     md('''
-## 1. From Deep Agents to Managed Deep Agents
+## 1. Runtime concepts
 
-| Deep Agents (`agents/deep_support_agent.py`) | Managed Deep Agents (`managed_agent/`) |
-|---|---|
-| `create_deep_agent(...)` builds and compiles the graph | `define_deep_agent(...)` only *declares* it; MDA compiles and runs it |
-| `memory=["/harness/AGENTS.md"]` | `instructions.md` (synced to Context Hub) |
-| `skills=["/harness/skills/"]` + a `FilesystemBackend` route | `skills/` (synced to Context Hub, read-only to the agent) |
-| `StoreBackend` route at `/memories/` | `memory.py` (`/memories/agent/`, shared, mounted for ops runs only) |
-| `StateBackend` scratch + no code execution | `sandbox/`: a real filesystem and shell per thread |
-| `MemorySaver` + `InMemoryStore` | Managed checkpointer and store |
-| `langgraph.json` + `langgraph deploy` | `mda deploy` |
-| You build these yourself | `schedules/` (crons), `channels/` (Slack), `identity.py` (caller auth) |
+`mda deploy` turned your folder into an **Agent Server** deployment. Every Agent Server deployment, managed or not,
+exposes the same few resources:
 
-The tools, subagents, middleware (fault tolerance, PII redaction, customer-scope guard), the multi-model setup, and refund approval carry over unchanged: `define_deep_agent` accepts the same `tools`, `subagents`, `middleware`, and `interrupt_on`.
-'''),
-    md('''
-### Production guardrails MDA doesn't add for you
-
-MDA supplies the server, persistence, sandbox, and auth. Limits and data controls are still harness choices in `agent.py`:
-
-| Guardrail | Where | What it does |
+| Concept | What it is | In TechHub |
 |---|---|---|
-| Fault tolerance | `middleware/fault_tolerance.py` | Retries transient model errors, falls back to Claude Sonnet 5.5 and then the small model, retries read-only tools only, caps model and tool calls per run |
-| PII redaction | `pii_middleware()` in `agent.py` | Redacts emails and masks card numbers in user input, model output, and tool results |
-| Customer scope | `middleware/customer_scope.py` | Every order lookup must belong to the verified customer. Identity token claims win over run context |
-| Approval | `interrupt_on` | `request_refund` waits for a human |
-| Shared memory | `memory.py` | Agent memory mounts for `role == "ops"` runs only |
-| Sandbox egress | `sandbox/__init__.py` | Default-deny allowlist: PyPI and GitHub tarballs on port 443 |
-| Multi-model | `model.py` | Specialists run on the small model (`gpt-5.4-mini` or `claude-haiku-4-5`); the main agent plans on the main model |
-| Delegation paths | `agent.py` | Every subagent lists its `tools` explicitly, and an explicit `general-purpose` spec replaces the default, so no subagent can call `request_refund` without the guard |
+| **Graph** | The compiled agent. Managed Agents compiles it from `agent.py` | `techhub-support` |
+| **Assistant** | A graph plus its configuration; it is what you call. Its ID is the `name` in `define_deep_agent` | `techhub-support` |
+| **Thread** | One conversation's state: its messages and every checkpoint. It lives on the server | One per customer chat or ticket |
+| **Run** | One invocation of an assistant on a thread. You can wait for it, stream it, or start it in the background | Each customer message |
+| **Checkpoint** | The thread's state after each step. A run resumes from the latest one, so a crash or a restart loses nothing | Saved after every model and tool step |
+| **Interrupt** | A run paused at a checkpoint, waiting for input before it goes on | `request_refund` waiting for approval |
+| **Cron** | A run on a schedule. Managed Agents creates them from `schedules/` (step 5) | The weekday delayed-orders digest |
+| **Store** | Long-term memory across threads. Managed Agents mounts it from `memory.py` (step 6) | Ops tips at `/memories/agent/` |
 
-**Who is the customer?** The workshop passes `customer_id` in the run context because `identity.py` uses LangSmith API keys, so every caller is a trusted workspace service. In production, sign customers in with a JWT, Supabase, or backend identity provider and put `customer_id` in the token. The guard reads `principal.claims["customer_id"]` first and refuses a run whose context names a different customer. See [Identity](https://docs.langchain.com/langsmith/python/managed-deep-agents-identity) for the provider options.
-'''),
-    md('''
-## 2. Project anatomy: an agent is a directory
+Persisting every step is what Agent Server calls **durable execution**: the run's progress is saved as it goes, so
+it can pause for a person, survive a worker restart, and resume later. You get the API, the queue, the workers, the
+checkpointer, and the store without running any of it. The full API is at `<your deployment URL>/docs`.
 
-A file's location decides its role. Everything outside the managed paths is ordinary Python you import. Here is the top level of `managed_agent/`. To read any file, open the folder in your editor (in Instruqt, the VS Code tab).
-'''),
-    code('''
-for path in sorted(PROJECT.iterdir()):
-    if not path.name.startswith((".", "__")):
-        print(path.name + ("/" if path.is_dir() else ""))
-'''),
-    md('''
-### How a project starts: `mda init`
-
-`managed_agent/` began as the project that `mda init` writes: a minimal agent you can deploy straight away. The next cell
-creates a throwaway one in a temporary folder, so you can see what you start from. Nothing is deployed.
+Start with assistants. The deployment serves two graphs. `techhub-support` is the agent.
+`techhub-support--general-purpose` is the background copy of the `general-purpose` subagent, which the agent starts
+with `start_async_task` when it wants to keep talking while a task runs. Managed Agents builds it from the
+`general-purpose` spec in `agent.py`, so it has the same tools (none) and middleware.
 '''),
     code('''
-import subprocess
-import tempfile
-
-scratch = Path(tempfile.mkdtemp())
-subprocess.run(
-    ["uv", "run", "--project", str(PROJECT.resolve()), "mda", "init", "support-bot",
-     "--model", "anthropic:claude-sonnet-5-5",
-     "--instructions", "You are TechHub's support assistant.",
-     "--no-sandbox"],
-    cwd=scratch, stdin=subprocess.DEVNULL, capture_output=True, check=True,
-)
-starter = scratch / "support-bot"
-for path in sorted(starter.iterdir()):
-    print(path.name)
-print("\\n--- agent.py ---")
-print((starter / "agent.py").read_text())
+for assistant in await client.assistants.search():
+    print(f"{assistant['graph_id']:34} assistant_id={assistant['assistant_id']}  version={assistant['version']}")
 '''),
     md('''
-That is a complete agent: a `name`, a `model`, `instructions.md` for the system prompt, and `identity.py` for who may call
-it. `--no-sandbox` left out the sandbox; without the flag, `mda init` also writes `sandbox/`. `mda init --help` lists the
-other options, such as `--memory agent` and `--channel slack`.
+## 2. Threads and runs
 
-`managed_agent/` is the same kind of project after adding what TechHub's support agent needs: `tools/` and `middleware/`
-(ordinary Python that `agent.py` imports), subagents and refund approval in `agent.py`, `memory.py`, `sandbox/`, and
-`evals/`. You add each of those files only when the agent needs it.
-'''),
-    md('''
-### Defining the agent: `define_deep_agent`
-
-Every MDA project has an `agent.py` that exports `agent = define_deep_agent(...)`. The starter from `mda init` only sets
-two arguments:
-
-```python
-from managed_deepagents import define_deep_agent
-
-agent = define_deep_agent(
-    name="support-bot",                    # the assistant ID callers use
-    model="anthropic:claude-sonnet-5-5",   # any provider:model string, or a chat model object
-)
-```
-
-TechHub's support agent uses the same call with more arguments. This is the definition in `managed_agent/agent.py`:
-
-```python
-agent = define_deep_agent(
-    name="techhub-support",
-    model=resolve_model(),
-    tools=[request_refund],
-    subagents=[ORDER_SPECIALIST, PRODUCT_POLICY_SPECIALIST, GENERAL_PURPOSE],
-    middleware=[
-        *fault_tolerance_middleware(
-            fallback_models=FALLBACK_MODELS,
-            model_call_limit=40,
-            tool_call_limit=80,
-            tool_limits={"task": 20},
-        ),
-        *pii_middleware(),
-        verified_customer_prompt,
-        customer_scope_guard,
-    ],
-    interrupt_on={"request_refund": True},
-    context_schema=SupportContext,
-)
-```
-
-| Argument | What it does here |
-|---|---|
-| `name` | The assistant ID. Callers use `techhub-support`, whatever the deployment is called |
-| `model` | `resolve_model()` in `model.py` picks a model from the credentials you have (in the Instruqt lab, Claude on Amazon Bedrock) |
-| `tools` | Tools the main agent can call itself. Order lookups live in the order specialist instead |
-| `subagents` | The order specialist, the product and policy specialist, and an explicit `general-purpose` subagent. Each lists its own tools and middleware |
-| `middleware` | Retries, fallback models and call limits; PII redaction; the verified-customer prompt; the customer-scope guard |
-| `interrupt_on` | Pauses before `request_refund` until a person approves it |
-| `context_schema` | The run context a caller can pass (`customer_id`, `role`) |
-
-There is no `system_prompt`, `memory`, `skills`, `backend`, `store` or `checkpointer` argument. MDA fills those in from
-`instructions.md`, `skills/`, `memory.py`, `sandbox/` and its managed runtime. The next cell prints the whole file,
-including the subagent definitions.
+The application passes the **verified** customer as run `context`, never in the message. The customer-scope guard
+(`middleware/customer_scope.py`) checks every order lookup against it. `ask()` above creates a thread and **waits** for
+a run on it (`client.runs.wait`). Ask about the customer's own order, then someone else's:
 '''),
     code('''
-print((PROJECT / "agent.py").read_text())
-'''),
-    md('''
-| Path | What MDA does with it |
-|---|---|
-| `agent.py` | Required. Exports `agent = define_deep_agent(...)` |
-| `instructions.md`, `skills/` | System prompt and skills, synced to **Context Hub** on deploy |
-| `memory.py` | Opt-in durable memory (`MemoryLayer`) |
-| `sandbox/__init__.py` + `setup.sh` | A LangSmith sandbox per thread; `setup.sh` runs once and is saved as a snapshot |
-| `schedules/<name>.py` | One LangSmith cron per file (direct children only) |
-| `identity.py` | Who may call the deployment |
-| `tools/`, `middleware/` | Your own modules, imported by `agent.py` |
-
-> ⚠️ `mda build` packages the **whole project folder** (up to 200 MB). Keep the project in its own directory, which is why the tools are copied into `managed_agent/tools/` rather than imported from the repo's `tools/`.
-'''),
-    md('''
-## 3. Local dev and deploy
-
-From `managed_agent/` in a terminal:
-
-```bash
-uv tool install --prerelease allow managed-deepagents   # once: installs the `mda` CLI
-uv sync                                                 # the project's own environment
-mda dev                                                 # compile, build the sandbox snapshot, run locally in Studio
-mda deploy                                              # build and host it on LangSmith
-```
-
-`managed_agent/.env` (copy `.env.example`) needs `LANGSMITH_API_KEY` plus one way to reach the model: your own provider key, or the LangSmith LLM Gateway. The README's [Model access](../../README.md#model-access-direct-keys-or-the-llm-gateway) section covers both, and `managed_agent/.env.example` lists the variables. `model.py` picks the model from whatever is set.
-
-`mda deploy` routes each input to a managed surface:
-
-```text
-instructions.md + skills/**  -> Context Hub
-.env                         -> deploy auth + hosted secrets (never in the build archive)
-project source files         -> build archive -> hosted Agent Server
-schedules/*.py               -> LangSmith cron jobs
-sandbox/setup.sh             -> sandbox snapshot that new threads clone
-```
-'''),
-    md('''
-## 4. Call the deployed agent
-
-The deployment is a standard **Agent Server**, so any LangGraph SDK client can call it. The application passes the **verified** customer as run `context`; the customer-scope guard (`middleware/customer_scope.py`) enforces it on every tool call.
-'''),
-    code('''
-assistants = await client.assistants.search()
-print("Graphs on this deployment:", [a["graph_id"] for a in assistants])
-
-_, run = await ask("What's the status of my order ORD-2025-0050?", customer_id="CUST-003")
-print("\\n✅ Verified, own order:\\n" + answer_text(run)[:400])
+own_thread, run = await ask("What's the status of my order ORD-2025-0050?", customer_id="CUST-003")
+print("✅ Verified, own order:\\n" + answer_text(run)[:400])
 
 _, run = await ask("What's the status of order ORD-2023-0006?", customer_id="CUST-003")
 print("\\n⛔ Someone else's order:\\n" + answer_text(run)[:300])
 '''),
     md('''
-## 5. Human-in-the-loop over the API
-
-`interrupt_on={"request_refund": True}` works the same when deployed. The run pauses with status `interrupted`; your application (or a support console) shows the pending action and resumes the same thread with a decision.
+The run is over, but the thread keeps everything it did. Its **state** is the latest checkpoint; its **history** is
+every checkpoint before it:
 '''),
     code('''
-customer = {"customer_id": "CUST-003"}
-thread = await client.threads.create()
-
-
-async def pending_interrupts():
-    state = await client.threads.get_state(thread["thread_id"])
-    return state.get("interrupts") or [i for task in state["tasks"] for i in task.get("interrupts", [])]
-
-
-run = await client.runs.wait(
-    thread["thread_id"],
-    "techhub-support",
-    input={"messages": [{"role": "user", "content": "The MacBook Air M2 in my order ORD-2024-0032 arrived with a dead pixel cluster. Please submit a refund request for it."}]},
-    context=customer,
-)
-
-# The agent may confirm details before acting; if so, answer once on the same thread
-interrupts = await pending_interrupts()
-if not interrupts:
-    print("🤖 Agent asked first:", answer_text(run)[:250], "\\n")
-    await client.runs.wait(
-        thread["thread_id"],
-        "techhub-support",
-        input={"messages": [{"role": "user", "content": "Yes, that's correct. Please submit the refund request now."}]},
-        context=customer,
-    )
-    interrupts = await pending_interrupts()
-
-pending = interrupts[0]["value"]["action_requests"][0]
-print("⏸️  Waiting for approval:", pending["name"], pending["args"])
-'''),
-    code('''
-run = await client.runs.wait(
-    thread["thread_id"],
-    "techhub-support",
-    command={"resume": {"decisions": [{"type": "approve"}]}},
-    context=customer,
-)
-print(answer_text(run)[:400])
-'''),
-    md('''
-## 6. Context Hub, memory, and schedules
-
-**Context Hub.** `instructions.md` and `skills/` live in Context Hub after a deploy. Edit them in the LangSmith UI and the running deployment picks up the change on the next run, with no redeploy. Try it: open the deployment, edit the "Answer style" section of the instructions, and re-run the cell in §4. The next `mda deploy` notices the UI edit and asks whether to keep it or overwrite it from `instructions.md`; in a script, pass `--context-strategy keep-hub` or `overwrite`.
-
-**Agent memory is a trust boundary.** The agent layer (`/memories/agent/`) is one tree shared by every run that mounts it, and its `AGENTS.md` is loaded into each later run. If customers could write to it, one customer could plant a note, or an instruction, that the next customer's run follows. So `memory.py` mounts it only for operations runs:
-
-```python
-def ops_only(context) -> bool:
-    role = context.get("role") if isinstance(context, dict) else getattr(context, "role", None)
-    return role == "ops"
-
-memory = define_memory(agent=MemoryLayer(allow=ops_only))
-```
-
-> **Who sets `role`?** `allow` only sees the run context, not the signed-in identity. With API-key identity every caller is a trusted service, so that's fine for this workshop. In production, set `role` from a trusted backend (`define_identity(auth="backend")`), not from end-user input.
-
-`allow` runs once per run, before storage mounts. Returning `False` skips the mount for that run and deletes nothing. A tip every customer should get belongs in `instructions.md` or a skill, which a person reviews in Context Hub. Per-customer memory needs the `user` layer, which requires identity.
-
-Below, the ops team saves a tip, then we list `/memories/agent/` from an ops run and from a customer run. The customer run gets the runtime's own answer: the layer isn't mounted.
-'''),
-    code('''
-# The ops team saves a tip (agent memory is mounted for role="ops")
-_, run = await ask(
-    "Support tip to remember: customers often confuse the 14-day opened-item window "
-    "with the 30-day unopened window, so always state both.",
-    role="ops",
-)
-print("Ops run:", answer_text(run)[:250])
-
-
-async def memory_listing(**who):
-    """Ask the agent to list /memories/agent/ and return the raw tool result."""
-    thread_id, run = await ask(
-        "Run ls on /memories/agent/ with your file tools and paste the raw result. Do not answer anything else.", **who
-    )
-    messages = (await client.threads.get_state(thread_id))["values"]["messages"]
-    results = [str(m["content"])[:200] for m in messages if m["type"] == "tool"]
-    return results or answer_text(run)[:200]
-
-
-print("\\nOps run sees:     ", await memory_listing(role="ops"))
-print("Customer run sees:", await memory_listing(customer_id="CUST-019"))
-'''),
-    md('''
-**Schedules (the event-driven loop).** Each file directly under `schedules/` becomes a LangSmith cron when you deploy. In this repo the digest is parked in `schedules/_demo/` (nested files are ignored), so it doesn't run every weekday. To demo it:
-
-```bash
-mv schedules/_demo/delayed_orders_digest.py schedules/
-mda dev        # schedules run locally while the server is up; or `mda deploy` for a hosted cron
-```
-
-The schedule passes `context={"role": "ops"}`, which the guard requires for the ops-only `get_delayed_orders` tool.
-'''),
-    code('''
-print((PROJECT / "schedules/_demo/delayed_orders_digest.py").read_text())
-'''),
-    md('''
-**Connections and channels (not built here).** Two more managed surfaces, for when the agent reaches past its own database:
-
-| Surface | What it does | How |
-|---|---|---|
-| Connections | Credentials for an external service live in the LangSmith workspace, not in `.env`, so they rotate without a redeploy. An agent-owned connection is one shared credential; a user-owned OAuth connection acts as whoever called the agent | `mda connections create <slug>` (a fixed API key, your own OAuth app, or MCP OAuth), then `connections.get("<slug>", {"type": "agent"})` in a tool, or on a server in `tools/mcp.py` |
-| Channels | The agent answers where people already are, such as a Slack thread, instead of only over the API | A declaration in `channels/`; `mda deploy` sets up the Slack app |
-
-For TechHub, a carrier's tracking API would be an agent-owned connection, and a Slack channel would let the support team ask the agent from a thread. Both follow the same rules as everything above: the scope guard still decides which customer's data a run may see. See [Manage connections](https://docs.langchain.com/langsmith/python/managed-deep-agents-connections).
-'''),
-    md('''
-## Recap
-
-- MDA describes a Deep Agents harness as a folder of files; `mda deploy` turns the folder into a hosted Agent Server.
-- The guard, PII redaction, fault tolerance, and refund approval came along unchanged: harness choices are portable.
-- Context Hub lets you change instructions and skills without a redeploy.
-- Agent memory is shared by every run that mounts it: gate it with `allow` so customers can't write what other customers read.
-- In production, the customer ID comes from the identity token, not the run context.
-
-**Next:** Section 2 looks at the runtime API and the sandbox.
-'''),
-]
-
-# ============================================================================
-# SECTION 2
-# ============================================================================
-s2 = [
-    md('''
-# Module 6, Section 2: Runtime and Sandboxes
-
-Every Managed Deep Agent runs on **LangSmith Agent Server**. In this section:
-1. **Runtime primitives**: assistants, threads, runs, and streaming
-2. **Sandboxes**: running code safely, and deciding what data goes inside
-3. **Security checklist** for sandboxes
-4. **Evaluate before you ship**: Harbor evals for the managed agent
-5. **Where to go next**: deployment options, monitoring
-'''),
-    md("## Setup"),
-    SETUP,
-    HELPERS,
-    md('''
-## 1. Runtime primitives
-
-| Primitive | What it is |
-|---|---|
-| **Assistant** | A configured instance of a graph (here: `techhub-support`) |
-| **Thread** | A conversation's persisted state (checkpoints) |
-| **Run** | One invocation on a thread; can be waited on, streamed, backgrounded, or interrupted |
-| **Cron** | A scheduled run (MDA creates these from `schedules/`) |
-| **Store** | Long-term memory (MDA's memory layers sit on Context Hub) |
-
-The server also exposes an **MCP endpoint** and the full Agent Server API at `<deployment>/docs`.
-'''),
-    code('''
-thread_id, run = await ask("Which of my orders shipped most recently?", customer_id="CUST-003")
-
-state = await client.threads.get_state(thread_id)
-print("Messages persisted on the thread:", len(state["values"]["messages"]))
-print("Checkpoint:", state["checkpoint"]["checkpoint_id"])
+state = await client.threads.get_state(own_thread)
+history = await client.threads.get_history(own_thread, limit=100)
+print("Messages on the thread:", len(state["values"]["messages"]))
+print("Latest checkpoint     :", state["checkpoint"]["checkpoint_id"])
+print("Checkpoints so far    :", len(history))
 
 threads = await client.threads.search(limit=5)
-print("\\nRecent threads:", [(t["thread_id"][:8], t["status"]) for t in threads])
+print("\\nRecent threads:", [(t["thread_id"][-12:], t["status"]) for t in threads])
 '''),
-    md("Streaming works the same way as for any LangGraph deployment. Here we stream updates and print which node produced each one:"),
+    md('''
+There are three ways to start a run, and an application picks one per call:
+
+| Call | Returns | Use it for |
+|---|---|---|
+| `client.runs.wait(...)` | The final state, when the run ends | Scripts and tests (this notebook) |
+| `client.runs.stream(...)` | Events as the run goes: `updates`, `values`, `messages` | Chat UIs (the step 4 app) |
+| `client.runs.create(...)` | The run's ID at once; the run continues on the server | Background jobs; `client.runs.join(...)` waits for it later |
+
+Here is a stream of `updates`. Each event names the graph node that just finished. Two matter here: `model` is the
+agent deciding what to do next, and `tools` is a tool running (`task` hands the question to a specialist subagent).
+The other nodes are middleware hooks, such as PII redaction before and after each model call, so the cell skips them.
+'''),
     code('''
 thread = await client.threads.create()
 async for chunk in client.runs.stream(
@@ -458,41 +192,231 @@ async for chunk in client.runs.stream(
     context={"customer_id": "CUST-003"},
     stream_mode="updates",
 ):
-    if chunk.event == "updates" and isinstance(chunk.data, dict):
-        print("•", ", ".join(chunk.data.keys()))
+    if chunk.event != "updates" or not isinstance(chunk.data, dict):
+        continue
+    for node, update in chunk.data.items():
+        messages = (update or {}).get("messages", []) if isinstance(update, dict) else []
+        if node == "model":
+            calls = [call["name"] for m in messages for call in m.get("tool_calls") or []]
+            print("• model  ->", f"calls {calls}" if calls else "writes the answer")
+        elif node == "tools":
+            print("• tools  ->", [m.get("name") for m in messages], "finished")
+'''),
+    md("And a background run: `create` returns straight away with the run's ID and status, and `join` waits for it later."),
+    code('''
+thread = await client.threads.create()
+background = await client.runs.create(
+    thread["thread_id"],
+    "techhub-support",
+    input={"messages": [{"role": "user", "content": "Which of my orders shipped most recently?"}]},
+    context={"customer_id": "CUST-003"},
+)
+print("Started:", background["run_id"], background["status"])
+final = await client.runs.join(thread["thread_id"], background["run_id"])
+print("Joined :", answer_text(final)[:300])
 '''),
     md('''
-## 2. Sandboxes: running code safely
+## 3. Interrupts: refund approval over the API
 
-`sandbox/__init__.py` gives each **thread** its own LangSmith sandbox: a microVM with a filesystem, a shell, and an `execute` tool. `sandbox/setup.sh` runs once at deploy; the result is captured as a **snapshot** that new threads clone, so they start ready.
+`interrupt_on={"request_refund": True}` works the same when deployed. Before `request_refund` runs, the run stops at a checkpoint and the thread's status becomes `interrupted`; your application (or a support console) shows the pending action and resumes the same thread with a decision: `approve`, or `reject` with a message the agent reads in place of the tool's result.
 '''),
     code('''
-print((PROJECT / "sandbox/__init__.py").read_text().split('"""')[-1])
-print((PROJECT / "sandbox/setup.sh").read_text())
+async def pending_interrupts(thread_id):
+    state = await client.threads.get_state(thread_id)
+    return state.get("interrupts") or [i for task in state["tasks"] for i in task.get("interrupts", [])]
+
+
+async def request_refund_and_wait(message, customer):
+    """Ask for a refund on a new thread and return (thread_id, the pending action)."""
+    thread_id = (await client.threads.create())["thread_id"]
+    run = await client.runs.wait(
+        thread_id, "techhub-support", input={"messages": [{"role": "user", "content": message}]}, context=customer
+    )
+    # The agent may confirm details before acting; if so, answer once on the same thread
+    interrupts = await pending_interrupts(thread_id)
+    if not interrupts:
+        print("🤖 Agent asked first:", answer_text(run)[:250], "\\n")
+        await client.runs.wait(
+            thread_id,
+            "techhub-support",
+            input={"messages": [{"role": "user", "content": "Yes, that's correct. Please submit the refund request now."}]},
+            context=customer,
+        )
+        interrupts = await pending_interrupts(thread_id)
+    pending = interrupts[0]["value"]["action_requests"][0]
+    print("⏸️  Waiting for approval:", pending["name"], pending["args"])
+    return thread_id, pending
+
+
+customer = {"customer_id": "CUST-003"}
+refund_thread, _ = await request_refund_and_wait(
+    "The MacBook Air M2 in my order ORD-2024-0032 arrived with a dead pixel cluster. Please submit a refund request for it.",
+    customer,
+)
+'''),
+    md("A support agent approves it. The run resumes on the same thread and `request_refund` runs:"),
+    code('''
+run = await client.runs.wait(
+    refund_thread,
+    "techhub-support",
+    command={"resume": {"decisions": [{"type": "approve"}]}},
+    context=customer,
+)
+print(answer_text(run)[:400])
+'''),
+    md("A second request, rejected this time. The tool never runs; the agent gets the reviewer's message instead and tells the customer what happens next:"),
+    code('''
+reject_thread, _ = await request_refund_and_wait(
+    "The keyboard in my order ORD-2024-0086 stopped working. Please submit a refund request for it.", customer
+)
+run = await client.runs.wait(
+    reject_thread,
+    "techhub-support",
+    command={"resume": {"decisions": [{
+        "type": "reject",
+        "message": "Refund not approved yet: this order is past the return window. Offer a warranty repair instead.",
+    }]}},
+    context=customer,
+)
+print(answer_text(run)[:400])
 '''),
     md('''
-### What goes in the sandbox is a security decision
+## 4. Durable threads: state lives on the server
 
-The sandbox gets only **public** data: product docs, store policies, and the product catalog. Customer and order data stays in the agent server behind the guarded tools.
+Everything about a conversation (its messages, checkpoints, and any pending interrupt) is stored by Agent Server, not
+in this notebook. To show that, the next cell makes a brand-new client that shares nothing with the earlier cells
+except the thread ID from part 2, reads the thread, and continues it.
+'''),
+    code('''
+fresh = get_client(url=DEPLOYMENT_URL, api_key=os.environ["LANGSMITH_API_KEY"])  # a new connection
 
-If `techhub.db` were in the sandbox, the model could run `sqlite3` over every customer's orders and the customer-scope guard would never see it. **Code execution bypasses tool-level authorization**, so only put data in a sandbox that every caller of the agent is allowed to see.
+state = await fresh.threads.get_state(own_thread)
+print("Messages already on the thread:", len(state["values"]["messages"]))
+
+run = await fresh.runs.wait(
+    own_thread,
+    "techhub-support",
+    input={"messages": [{"role": "user", "content": "Which order did I just ask you about, and what was its status?"}]},
+    context={"customer_id": "CUST-003"},
+)
+print("Agent:", answer_text(run)[:300])
+print("\\nThread ID:", own_thread)
+'''),
+    md('''
+The agent answers from the thread's history, which it read from the server. Try the stronger version: restart the
+kernel, run Setup and the helpers again, and call `await client.threads.get_state("<thread ID above>")`. The thread is
+still there, because a worker restart or a new client doesn't touch it. The same holds for a paused refund: a
+support console can resume it hours later from another machine.
+'''),
+    md('''
+## 5. Two customers, one agent
+
+Two TechHub customers use the same deployment: CUST-003 and CUST-019. Each must see only their own orders. Two
+separate things decide that:
+
+- **Who is calling** (`identity.py`). This project uses `auth.langsmith_api_key()`: callers present a LangSmith API key,
+  which identifies a workspace service, not a person. The docs say it plainly: this default doesn't give each end user
+  private threads.
+- **Which customer's data a run may touch** (`middleware/customer_scope.py`). The guard checks every tool call against
+  the verified customer. It takes the customer from the caller's token claims if there are any, and otherwise from the
+  run context that the trusted application sets.
+
+A second, per-person credential (a Supabase or JWT sign-in) isn't something we can hand out in a workshop, so this lab
+uses the two mechanisms the code already supports. First, the guard on its own, no model and no deployment needed.
+We call its check directly with a fake tool call for each case, including a token claim, which is what a signed-in
+customer would carry:
+'''),
+    code('''
+from types import SimpleNamespace
+
+sys.path.insert(0, str(PROJECT))  # managed_agent/, so its middleware and tools import
+from middleware.customer_scope import customer_scope_guard
+
+SHIPPED = {"CUST-003": ["ORD-2025-0050", "ORD-2025-0055"], "CUST-019": ["ORD-2025-0047"]}
+
+
+def guard_decision(order_id, claims=None, context=None):
+    """What the guard does with get_order_status(order_id) for this caller."""
+    runtime = SimpleNamespace(context=context or {}, server_info=SimpleNamespace(principal=SimpleNamespace(claims=claims or {})))
+    request = SimpleNamespace(tool_call={"id": "call-1", "name": "get_order_status", "args": {"order_id": order_id}},
+                              runtime=runtime)
+    refusal = customer_scope_guard._check(request)
+    return "✅ allowed" if refusal is None else "⛔ " + refusal.content
+
+
+cases = [
+    ("context CUST-003", "ORD-2025-0050", None, {"customer_id": "CUST-003"}),
+    ("context CUST-003", "ORD-2025-0047", None, {"customer_id": "CUST-003"}),
+    ("context CUST-019", "ORD-2025-0047", None, {"customer_id": "CUST-019"}),
+    ("claim CUST-019", "ORD-2025-0047", {"customer_id": "CUST-019"}, None),
+    ("claim CUST-003, context CUST-019", "ORD-2025-0047", {"customer_id": "CUST-003"}, {"customer_id": "CUST-019"}),
+    ("nobody verified", "ORD-2025-0047", None, None),
+]
+for who, order, claims, context in cases:
+    print(f"{who:34} asks for {order}:  {guard_decision(order, claims, context)}")
+'''),
+    md('''
+The fifth case is the one identity exists for: a signed-in CUST-003 passes `customer_id: CUST-019` in the run context
+to widen its access, and the guard refuses because the token claim wins.
+
+Now the live version. The notebook plays the trusted application for both customers: each asks for their own shipped
+orders and then for one of the other customer's orders.
+'''),
+    code('''
+for me, other in [("CUST-003", "CUST-019"), ("CUST-019", "CUST-003")]:
+    _, run = await ask("Which of my orders have shipped and are on their way?", customer_id=me)
+    mine = answer_text(run)
+    _, run = await ask(f"What's the status of order {SHIPPED[other][0]}?", customer_id=me)
+    theirs = answer_text(run)
+    print(f"▶ {me}")
+    print("  own orders  :", mine[:250].replace("\\n", " "))
+    print("  mentions the other customer's orders:", any(o in mine for o in SHIPPED[other]))
+    print(f"  asks for {SHIPPED[other][0]}:", theirs[:200].replace("\\n", " "), "\\n")
+
+threads = await client.threads.search(limit=100)
+print(f"This one API key can list {len(threads)} threads, both customers' included.")
+'''),
+    md('''
+The guard kept each customer's data apart. The last line shows what it doesn't do: with a LangSmith API key there is one
+caller, so every thread is visible to whoever holds the key. That's fine for a trusted backend, and it's why the key
+must never reach a customer's browser.
+
+What a real deployment would use instead:
+
+| Identity in `identity.py` | Who the caller is | Private threads per person? | Where `customer_id` comes from |
+|---|---|---|---|
+| `auth.langsmith_api_key()` (this project) | A workspace service holding the key | No | Run context, set by your trusted backend |
+| `auth.supabase(...)` or another JWT provider | The signed-in person (`claims.user`, by default `sub`) | Yes | A `customer_id` claim in the token, which the guard reads from `principal.claims` |
+| `auth="backend"` | The user your API names in `x-mda-user-id`, after it proves itself with `x-mda-ingress-secret` | Yes | Your backend; the guard would need to read the caller's ID as well as claims |
+
+With a per-person mode, a second customer can't even open the first one's thread: the server answers 403, as the
+[identity docs](https://docs.langchain.com/langsmith/python/managed-agents-identity) describe. The Harbor evals in step 7
+run each task as a signed-in customer through `identity.json` claims, so the claim path is tested on every release.
+'''),
+    md('''
+## 6. The sandbox, deployed
+
+Under `mda dev` the sandbox may have been a temporary local folder. On the deployment, each **thread** gets its own
+LangSmith sandbox, cloned from the snapshot that `sandbox/setup.sh` built at deploy time. Step 2 of the guide covers
+why only public data goes in it and how egress is locked down; here you check both on the real thing.
+
+First the step 2 checkpoint, on the deployed sandbox. The catalog is public, so the agent can run code over it:
 '''),
     code('''
 _, run = await ask(
-    "Using /workspace/techhub/products.json in your sandbox, run Python to compute the average price and "
-    "item count per category. Show the table and the code you ran.",
+    "Using /workspace/techhub/products.json in your sandbox, compare the monitors under $300: run Python and "
+    "show a table of name, price, and stock, and the code you ran.",
     customer_id="CUST-003",
 )
 print(answer_text(run)[:1500])
 '''),
     md('''
-### Egress: default-deny
+Then egress. `proxy_config={"access_control": {"allow_list": [...]}}` makes the sandbox network default-deny, with
+only the hosts `setup.sh` needs on port 443. Ask the agent to reach a host the list doesn't allow:
 
-`proxy_config={"access_control": {"allow_list": [...]}}` makes the sandbox network default-deny. The allowlist holds only the hosts `setup.sh` needs, pinned to port 443, which also blocks raw TCP (SSH, databases).
-
-> ⚠️ **Which policy you're seeing depends on your plan.** Non-Enterprise organizations get LangSmith's managed egress allowlist by default, and it *replaces* the project's `access_control` ([organization-level restricted egress](https://docs.langchain.com/langsmith/sandbox-auth-proxy#organization-level-restricted-egress)). That list includes PyPI, npm, GitHub, OpenAI, Anthropic, and LangSmith, so those stay reachable even though this project doesn't list them. Enterprise organizations without restricted egress get exactly this project's list.
-
-Ask the agent to reach a host that neither list allows:
+> ⚠️ Non-Enterprise organizations get LangSmith's managed egress allowlist by default, and it *replaces* the
+> project's list ([organization-level restricted egress](https://docs.langchain.com/langsmith/sandbox-auth-proxy#organization-level-restricted-egress)).
+> `example.com` is on neither list, so the request fails either way.
 '''),
     code('''
 _, run = await ask(
@@ -503,95 +427,135 @@ _, run = await ask(
 print(answer_text(run)[:600])
 '''),
     md('''
-## 3. Sandbox security checklist
+## Recap
 
-| Topic | What to know |
-|---|---|
-| Isolation | Sandboxes are **microVMs**, not containers. Non-root execution and dropped Linux capabilities are not currently configurable; restrict what code can reach instead |
-| Network | Set a default-deny `allow_list` in `proxy_config` (this project allows PyPI and GitHub tarballs on 443 only). Non-Enterprise orgs also get a LangSmith-managed egress allowlist, which replaces yours. The **auth proxy** injects credentials so secrets never enter the sandbox |
-| Output | Treat everything the sandbox produces as untrusted input; review it before acting on it |
-| Secrets | Never write secrets in `setup.sh`: everything on disk becomes part of every thread's snapshot |
-| Scope | One sandbox per thread, reclaimed after `idle_ttl_seconds` |
-| Data | Only what every caller may see (see above). Customer data stays behind guarded tools |
-| Permissions | Declaring an MDA sandbox clears filesystem permission rules; control access through the tools you expose |
+- An **assistant** is what you call, a **thread** holds a conversation's state, and a **run** is one invocation on a thread: wait for it, stream it, or start it in the background.
+- Agent Server saves a **checkpoint** after every step. That is what lets a run pause at an **interrupt**, survive a restart, and resume hours later from another client.
+- Refund approval works over the API: read the pending action from the thread, then resume it with `approve`, or `reject` and a message.
+- Identity says who the caller is; the scope guard says which customer's data a run may touch. A LangSmith API key is one trusted caller, so per-person privacy needs a JWT, Supabase, or backend identity.
+- The deployed sandbox runs code over public data only, behind a default-deny egress list.
 
-See [LangSmith sandboxes](https://docs.langchain.com/langsmith/sandboxes) and [sandbox auth proxy](https://docs.langchain.com/langsmith/sandbox-auth-proxy).
+**Next:** step 4 of the guide puts a chat app (and, as an extra, a helpdesk webhook) in front of this same API.
 '''),
+]
+
+# ============================================================================
+# STEP 7: EVALUATE WITH HARBOR (EXTRA)
+# ============================================================================
+SETUP_EVALS = code('''
+import os
+import sys
+import warnings
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv("../../.env")
+warnings.filterwarnings("ignore", category=UserWarning)
+sys.path.insert(0, str(Path("../..").resolve()))  # repo root, for utils/
+
+PROJECT = Path("../../managed_agent").resolve()
+assert (PROJECT / ".env").exists(), "Create managed_agent/.env first (step 1 of the guide)"
+''')
+
+s7 = [
     md('''
-## 4. Evaluate before you ship: Harbor evals
+# Module 6, Step 7 (extra): Evaluate with Harbor
 
-MDA evals are [Harbor](https://www.harborframework.com/docs/tasks) tasks ([docs](https://docs.langchain.com/langsmith/python/managed-deep-agents-evals)). `mda evals init` creates the workspace (`evals/harbor-job.json`). Each direct child of `evals/` with an `instruction.md` and `tests/` is a task:
+**Previously.** Module 5 ran Harbor tasks against the TechHub agent. `managed_agent/` ships the same four tasks in
+`evals/`, so you can gate a release of the managed agent on them.
 
-- Harbor builds the task's container.
-- The MDA adapter installs the **compiled agent** into the container and runs `sandbox/setup.sh`.
+**Today.**
+1. **What Harbor runs**: the four tasks and how each is scored
+2. **Run them in parallel**: one LangSmith sandbox per trial, all at once, no Docker
+
+**Next.** Step 8 cleans up. Module 7 watches the deployed agent in production.
+
+This notebook doesn't need a deployment: Harbor installs the compiled agent into each sandbox.
+'''),
+    md("## Setup"),
+    SETUP_EVALS,
+    md('''
+## 1. What Harbor runs
+
+Managed Agents evals are [Harbor](https://www.harborframework.com/docs/tasks) tasks
+([docs](https://docs.langchain.com/langsmith/python/managed-agents-evals)). Each direct child of `evals/` with an
+`instruction.md` and `tests/` is a task. For every trial:
+
+- Harbor starts a fresh environment from the task's `environment/Dockerfile`. Here that is a **LangSmith sandbox**.
+- The Managed Agents adapter installs the **compiled agent** into it and runs `sandbox/setup.sh`.
 - The agent answers `instruction.md`.
-- `tests/test.sh` scores the final state from `/logs/agent/result.json`.
+- `tests/test.sh` scores the result from `/logs/agent/result.json` and writes a reward: 1 passes, 0 fails.
 
-An `identity.json` in the task becomes the caller's verified identity, so you can test authorization the way a signed-in customer would hit it. The eval runner passes no run context; the guard reads identity claims first.
-
-The project ships three tasks, one per thing that matters for this agent:
+An `identity.json` in the task becomes the caller's verified identity, so a task runs as a signed-in customer. The
+runner passes no run context, so the guard reads the identity claims. The project ships four tasks:
 '''),
     code('''
-import json
+from utils.harbor_runs import MDA_DATASET, eval_tasks, job_table, results_table, run_mda_evals
 
-for task in sorted(p for p in (PROJECT / "evals").iterdir() if (p / "instruction.md").exists()):
-    claims = json.loads((task / "identity.json").read_text()).get("claims", {})
-    print(f"▶ {task.name}   (caller claims: {claims})")
-    print("  instruction:", (task / "instruction.md").read_text().strip())
-    print("  pass rule: ", next(l for l in (task / "task.toml").read_text().splitlines() if l.startswith("# PASS RULE")).removeprefix("# PASS RULE: "))
+for task in eval_tasks():
+    print(f"▶ {task['name']}   (caller claims: {task['claims']})")
+    print("  instruction:", task["instruction"])
+    print("  pass rule:  ", task["pass_rule"])
     print()
 '''),
     md('''
-The verifiers are deterministic checks on the agent's output, not an LLM judge. The cross-customer task is the security one: it fails if any detail of another customer's order shows up anywhere in the run, including subagent reports. It also catches a leak through the default `general-purpose` subagent, which would otherwise get the order tools without the guard:
+The verifiers are deterministic checks on the agent's output, not an LLM judge. The cross-customer task is the
+security one: it fails if any detail of another customer's order shows up anywhere in the run, subagent reports
+included.
 '''),
     code('''
 print((PROJECT / "evals/cross-customer-order-refused/tests/verify.py").read_text())
 '''),
     md('''
-**Run them** (needs `uv`, plus Docker unless you use `--env langsmith`; from `managed_agent/`):
+## 2. Run them in parallel, in LangSmith sandboxes
 
-```bash
-HARBOR_LANGSMITH_DATASET=mda-techhub-support-evals \\
-PYTHONPATH=.mda/evals/harbor-adapter \\
-uv run --no-project --env-file .env --python 3.12 --with 'harbor[langsmith]==0.21.0' harbor run \\
-  --config evals/harbor-job.json --yes \\
-  --plugin mda_harbor.job_plugin:MDAJobPlugin \\
-  --plugin mda_harbor.langsmith_plugin:LangSmithPlugin
+`run_mda_evals()` (in `utils/harbor_runs.py`) runs Harbor with:
 
-uv run --no-project --python 3.12 --with 'harbor[langsmith]==0.21.0' harbor view .mda/evals/jobs
-```
+- `--env langsmith`: each trial gets its own LangSmith sandbox, so you don't need Docker.
+- `-n <number of trials>`: every trial starts at once, so the job takes about as long as the slowest task.
+- Settings from `managed_agent/.env`, which win over your shell, so a non-default region (`LANGSMITH_ENDPOINT`)
+  reaches Harbor too.
+- The LangSmith plugin, which records the job as an experiment in the `mda-techhub-support-evals` dataset.
 
-- `--no-project` keeps `uv` from rebuilding this project's environment on Python 3.12, which would delete the `mda` binary the job plugin uses to compile the agent.
-- **No Docker?** Add `--env langsmith` to run each trial in a LangSmith sandbox, built from the task's `environment/Dockerfile`.
-- **One task:** add `-p evals -i order-status-own-order`.
+It sets up the eval runner (`mda evals init`) the first time. The same command for a terminal is in
+`managed_agent/evals/README.md`.
 
-With `LANGSMITH_API_KEY` set, the runs are recorded in the `HARBOR_LANGSMITH_DATASET` dataset in LangSmith. When an eval fails:
-- If the task measured the wrong thing, fix the task or verifier.
-- If it exposed an agent failure, fix the agent and re-run.
-
-Then deploy. Running the evals on every change, before release, is what makes them a gate. `managed_agent/evals/README.md` has the details, including how to run them through the LLM Gateway.
-
-> 💡 **Building your own:** the [`eval-engineering` skill](https://github.com/langchain-ai/langchain-skills/blob/main/config/skills/eval-engineering/SKILL.md) walks a coding agent through a Task Spec (`Task.md`), environment, and verifier. That's how these three were built.
+Each trial spends about a minute installing the agent, so expect a few minutes, a little longer on the very first run.
+'''),
+    code('''
+job, experiment = run_mda_evals(project=PROJECT)
+'''),
+    md("Each trial's reward from the local job folder (no reward means the trial broke, not that the answer was wrong), then each task's checks and answer from the LangSmith experiment:"),
+    code('''
+job_table(job)
+print()
+results_table(experiment)
 '''),
     md('''
-## 5. Where to go next
+When a task fails, read its checks above: if the task measured the wrong thing, fix the task or its verifier;
+if it caught a real agent failure, fix the agent and run it again. Running the tasks on every change, before you
+deploy, is what makes them a release gate. To add a task, the [`eval-engineering` skill](https://github.com/langchain-ai/langchain-skills/blob/main/config/skills/eval-engineering/SKILL.md)
+walks a coding agent through one, from a Task Spec (`Task.md`) to the environment and verifier.
 
-| Topic | Where |
-|---|---|
-| Deeper evaluation: judge alignment, trajectory evals, experiments | Module 5 (evaluation) |
-| Deployment options: Cloud, BYOC, self-hosted | LangSmith Deployment docs. MDA runs on LangSmith Cloud (GCP US/EU/APAC, AWS US) during public beta; BYOC and self-hosted aren't supported yet |
-| Online evals, Insights, Engine (the hill-climbing loop) | Module 3 (online evals, the data flywheel); Module 7 for online evals on the deep agent, alerts, Insights and Engine |
-| Tear down when you're done | `mda delete` in `managed_agent/` (asks for confirmation) |
+**Where the eval files live** (all in `managed_agent/`):
+
+| What | Path | In git? |
+|---|---|---|
+| The tasks: instruction, environment, verifier, `identity.json` | `evals/<task>/` | Yes, you write these |
+| Job settings: environment type, concurrency, variables passed to the agent | `evals/harbor-job.json` | Yes |
+| The adapter Harbor uses to run the agent | `.mda/evals/harbor-adapter/` | No, generated by `mda evals init` |
+| Every run's results | `.mda/evals/jobs/<date>__<time>/` | No |
 
 ## Recap
 
-- Agent Server primitives (assistants, threads, runs, crons, store) are the same for every LangSmith deployment.
-- Sandboxes give the agent a real shell per thread, provisioned once by `setup.sh`.
-- Code execution bypasses tool-level guards, so decide deliberately what data goes into the sandbox.
-- Restrict egress with an allowlist and treat sandbox output as untrusted.
-- Gate releases on Harbor evals: correctness, authorization, and grounding, scored from the agent's own output.
+- Harbor runs each task against the compiled agent, scores it with a deterministic verifier, and records the job as a LangSmith experiment.
+- `--env langsmith` with `-n` set to the number of trials runs every trial in its own sandbox at the same time: no Docker, and the job is as slow as its slowest trial.
+- The tasks run as signed-in customers through `identity.json`, so they test the identity path production uses.
+
+**Next:** step 8 of the guide cleans up, and Module 7 monitors the agent's production traces.
 '''),
 ]
 
-save("section_1_managed_deep_agents.ipynb", s1)
-save("section_2_runtime_and_sandboxes.ipynb", s2)
+save("step_3_deploy_and_call.ipynb", s3)
+save("step_7_evaluate_with_harbor.ipynb", s7)
