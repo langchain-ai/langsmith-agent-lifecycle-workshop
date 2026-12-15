@@ -12,6 +12,8 @@ import nbformat as nbf
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
 KERNEL = {"display_name": "Python 3 (ipykernel)", "language": "python", "name": "python3"}
+# language_info lets JupyterLab highlight Python before a kernel starts.
+LANGUAGE = {"name": "python", "codemirror_mode": {"name": "ipython", "version": 3}, "file_extension": ".py", "mimetype": "text/x-python", "pygments_lexer": "ipython3"}
 
 
 def md(s):
@@ -28,6 +30,7 @@ def save(name, cells):
     for i, cell in enumerate(cells):  # stable ids, so regenerating gives a clean diff
         cell["id"] = f"cell-{i:03d}"
     nb.metadata["kernelspec"] = KERNEL
+    nb.metadata["language_info"] = LANGUAGE
     nbf.write(nb, OUT / name)
     print("wrote", OUT / name, len(cells), "cells")
 
