@@ -42,7 +42,7 @@ We'll build a **TechHub pricing research agent** one capability at a time:
 8. Follow-up research on the user's question
 9. Memory architecture: routing files with `CompositeBackend`
 10. Human approval for price changes
-11. Guardrails: a research budget and fault tolerance
+11. Guardrails: a research budget
 
 Web search uses the model provider's **built-in search tool** (`{"type": "web_search"}` for OpenAI), so no search API key is needed.
 
@@ -56,7 +56,7 @@ Web search uses the model provider's **built-in search tool** (`{"type": "web_se
 | **Harness: context management** | What the model sees: the system prompt, `AGENTS.md`, skills, offloading, summarization | 1, 6, 7 |
 | **Harness: memory architecture** | Where files live and who owns them: backends and routing | 4, 9 |
 | **Harness: delegation** | How work is split: planning and subagents | 3, 5 |
-| **Harness: steering and guardrails** | What the agent may do: human approval, call limits, retries | 10, 11 |
+| **Harness: steering and guardrails** | What the agent may do: human approval, call limits | 10, 11 |
 | **Runtime** | Threads, checkpoints, the store | Every `thread_id`, `MemorySaver`, `InMemoryStore` |
 
 Sections 2 and 3 (Deep Agents 201) use the same map to engineer a support agent.
@@ -614,25 +614,38 @@ The agent sees one filesystem. Behind it, a **`CompositeBackend`** routes each p
 | `StoreBackend` | Across threads | Everyone in the store **namespace** | Long-term memory |
 | `FilesystemBackend` | As long as the files on disk | Every agent that mounts them | Org-owned instructions and skills |
 
-`create_pricing_research_agent()` wires three routes. This is the exact code from `agents/pricing_research_agent.py`:
+`create_pricing_research_agent()` wires three routes. The cell below builds the same backend, so you can look inside it without calling a model. It's the code from `agents/pricing_research_agent.py` with one change: `store=store`. Inside a run, `StoreBackend` gets the store from the runtime; here we pass it directly so it works outside one.
 
-```python
+The longest matching prefix wins, and anything that matches no route falls to `default`. `AGENTS.md` tells the agent to save analyst preferences in `/memories/preferences.md` and to read them at the start of a task.
+'''),
+    code('''
+from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend, StoreBackend
+
+from agents.pricing_research_agent import HARNESS_DIR
+
 backend = CompositeBackend(
     default=StateBackend(),  # /reports/ and scratch files live with the thread
     routes={
         "/harness/": FilesystemBackend(root_dir=HARNESS_DIR, virtual_mode=True),  # AGENTS.md, skills: read-only
-        "/memories/": StoreBackend(namespace=lambda rt: ("techhub-pricing",)),     # shared by the pricing team
+        "/memories/": StoreBackend(namespace=lambda rt: ("techhub-pricing",), store=store),  # shared by the pricing team
     },
 )
-```
 
-| Path the agent uses | Route | Lives | Section |
-|---|---|---|---|
-| `/reports/monitors_pricing.md` | no match, so the default `StateBackend` | This thread only | 4, 7, 8 |
-| `/harness/AGENTS.md`, `/harness/skills/...` | `/harness/`: `FilesystemBackend` on `agents/pricing_research/` | On disk, read-only | 7 |
-| `/memories/preferences.md` | `/memories/`: `StoreBackend`, namespace `("techhub-pricing",)` | Every thread of the pricing team | Here |
+# Which backend gets each path? The longest matching prefix wins; no match goes to the default.
+for path in ["/reports/monitors_pricing.md", "/harness/AGENTS.md", "/memories/preferences.md"]:
+    prefix = max((p for p in backend.routes if path.startswith(p)), key=len, default=None)
+    target = backend.routes[prefix] if prefix else backend.default
+    print(f"{path:32} -> {type(target).__name__}")
 
-The longest matching prefix wins, and anything that matches no route falls to `default`. `AGENTS.md` tells the agent to save analyst preferences in `/memories/preferences.md` and to read them at the start of a task.
+print("\\n/harness/ is a folder on disk:")
+for entry in backend.ls("/harness/").entries:
+    print("  ", entry["path"])
+print("  ", backend.read("/harness/AGENTS.md").file_data["content"].splitlines()[0])
+
+# StateBackend reads the graph's state, so it only works inside a run. The review thread's files:
+print("\\n/reports/ lives in the review thread's state:")
+for path in agent.get_state(review).values.get("files", {}):
+    print("  ", path)
 '''),
     code('''
 with trace_link("Save a long-term preference"):
@@ -649,7 +662,11 @@ for item in store.search(("techhub-pricing",)):
     print(item.value.get("content") if isinstance(item.value, dict) else item.value)
 '''),
     md('''
-Look at the key: the agent wrote `/memories/preferences.md`, but the store holds **`/preferences.md`**. `CompositeBackend` strips the route prefix before handing the path to the backend. If application code seeds memory, use the stripped key, or the agent's read misses it with no error.
+Look at the key: the agent wrote `/memories/preferences.md`, but the store holds **`/preferences.md`**. `CompositeBackend` strips the route prefix before handing the path to the backend, and adds it back on the way out. Read it through the backend and the full path works. If application code seeds the store directly, use the stripped key, or the agent's read misses it with no error.
+'''),
+    code('''
+for entry in backend.ls("/memories/").entries:
+    print(entry["path"], "->", backend.read(entry["path"]).file_data["content"][:200])
 '''),
     code('''
 # A brand-new conversation picks the preferences up from memory
@@ -695,106 +712,18 @@ with trace_link("Approve the price change"):
 show(result, 600)
 '''),
     md('''
-## 11. Guardrails: a research budget and fault tolerance
+## 11. Guardrails: a research budget
 
 > **Layer:** harness, steering and guardrails.
 
-Prompts ask the agent to stay on budget; middleware enforces it. A research agent that runs unattended (a nightly pricing review, say) also has to survive a provider hiccup. The full agent adds LangChain's built-in [fault-tolerance middleware](https://docs.langchain.com/oss/python/deepagents/fault-tolerance) through one helper, `agents/middleware/fault_tolerance.py`:
+Prompts ask the agent to stay on budget; middleware enforces it. `ModelCallLimitMiddleware` caps the model calls in one run. With `exit_behavior="end"`, the run stops cleanly with a short message instead of raising an error or looping.
 
-| Middleware | Setting here | Why |
-|---|---|---|
-| `ModelFallbackMiddleware` | Falls back to `DEEP_AGENT_SMALL_MODEL` | Keep working if the main model keeps failing |
-| `ModelRetryMiddleware` | 3 retries, exponential backoff | Rate limits and 5xx errors are usually transient |
-| `ToolRetryMiddleware` | `get_catalog_prices` only | Retry **read-only** tools. Never retry `propose_price_change`: a retry could submit it twice |
-| `ModelCallLimitMiddleware` | 40 per run (8 per researcher) | Stop a runaway loop with a graceful ending |
-| `ToolCallLimitMiddleware` | 60 per run, `task` capped at 10 | Enforce the research budget on delegations |
-
-Order matters: middleware listed first wraps the rest, so the fallback sits outside the retries.
-
-### Capping web searches at the provider
-
-There is a gap in that table. `ToolCallLimitMiddleware` counts the tool calls the agent loop runs: `task`, `get_catalog_prices`, `think_tool`. The provider's web search runs on the provider's side, inside a single model call, so the middleware never sees it. One model call could run ten searches and no limit above would notice.
-
-So the cap goes where the search runs, on the provider. `agents/pricing_research_agent.py` sets it from one constant, `MAX_WEB_SEARCHES_PER_CALL = 3`:
-
-| Provider | How the cap is set | What happens at the cap |
-|---|---|---|
-| Anthropic | `max_uses` on the web search tool dict | Further searches return a `max_uses_exceeded` error result ([docs](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool#max-uses)) |
-| OpenAI (Responses API) | The `max_tool_calls` request parameter, set on the model through `model_kwargs` | Further built-in tool calls in that response are ignored. The cap covers all built-in tools, not only search ([docs](https://developers.openai.com/api/reference/resources/responses/methods/create)) |
-| Google Gemini | No per-request cap is documented for Google Search grounding | Nothing is enforced. Only the prompt budget and the call limits apply |
-
-The researcher's prompt still says "at most 3 search rounds", and `AGENTS.md` still sets the research budget. Keep both. The prompt is a request the model usually follows, and the provider cap is what holds when it doesn't. Both are per model call, so the run-level limits above still bound the total.
+The full agent from Section 7 goes further through one helper, `agents/middleware/fault_tolerance.py`: retries for rate limits, a fallback model, and a cap of 10 `task` delegations per run. Web searches run on the provider's side, where no middleware sees them, so the agent caps those on the provider too (`MAX_WEB_SEARCHES_PER_CALL = 3`). **Deep Agents 201 (Section 2, part 5) covers fault tolerance in depth**, with an outage demo.
 '''),
+    md("Here is the call limit at work: the same two specialists, now built by the packaged `pricing_subagents()` (which adds its own per-specialist limits), with a budget of 3 model calls on the main agent. Instead of erroring or looping, the run ends cleanly and says why."),
     code('''
-from agents.pricing_research_agent import MAX_WEB_SEARCHES_PER_CALL, _chat_model
+from langchain.agents.middleware import ModelCallLimitMiddleware
 
-# No model call here: this only shows where the cap lives for each provider.
-for model_name in ("anthropic:claude-sonnet-5-5", "openai:gpt-5.4-mini", "google_genai:gemini"):
-    print(f"{model_name:30} tool: {web_search_tool(model_name)}")
-print(f"{'':30} OpenAI request cap: max_tool_calls={MAX_WEB_SEARCHES_PER_CALL} (on the model, see below)")
-
-if DEEP_AGENT_SMALL_MODEL.startswith("openai:"):
-    print("\\nmodel_kwargs on the researcher's model:", _chat_model(DEEP_AGENT_SMALL_MODEL).model_kwargs)
-'''),
-    code('''
-from langchain.agents.middleware import (
-    ModelCallLimitMiddleware,
-    ModelFallbackMiddleware,
-    ModelRetryMiddleware,
-    ToolCallLimitMiddleware,
-    ToolRetryMiddleware,
-)
-from langchain_core.exceptions import ModelError
-
-# Retry only what a retry can fix: rate limits, timeouts, conflicts, server errors, and
-# network failures. Anything else (bad request, auth, unknown model, or a bug in our own
-# code such as a ValueError) goes straight to the fallback instead of ~7s of retries.
-_TRANSIENT_STATUSES = {408, 409, 429}
-_TRANSIENT_ERRORS = {  # matched by class name, so no provider SDK import is needed
-    "APIConnectionError", "APITimeoutError",  # openai, anthropic
-    "TimeoutException", "ConnectError", "ReadError", "RemoteProtocolError",  # httpx
-    "TimeoutError", "ConnectionError",  # builtins
-}
-
-
-def is_transient(exc: BaseException) -> bool:
-    """Retry rate limits, 5xx errors, timeouts, and connection errors; nothing else."""
-    if not isinstance(exc, Exception):
-        return False
-    if isinstance(exc, ModelError):
-        return exc.is_retryable
-    status = getattr(exc, "status_code", None)
-    if isinstance(status, int):
-        return status in _TRANSIENT_STATUSES or status >= 500
-    return any(cls.__name__ in _TRANSIENT_ERRORS for cls in type(exc).__mro__)
-
-
-def fault_tolerance_middleware(
-    fallback_models: list | None = None,
-    retry_tools: list | None = None,
-    model_call_limit: int = 40,
-    tool_call_limit: int = 80,
-    tool_limits: dict[str, int] | None = None,
-) -> list:
-    """Build the fault-tolerance middleware stack."""
-    middleware = []
-    if fallback_models:
-        middleware.append(ModelFallbackMiddleware(*fallback_models))
-    middleware.append(
-        ModelRetryMiddleware(
-            max_retries=3, backoff_factor=2.0, initial_delay=1.0, retry_on=is_transient, on_failure="error"
-        )
-    )
-    if retry_tools:
-        middleware.append(ToolRetryMiddleware(max_retries=2, tools=retry_tools))
-    middleware.append(ModelCallLimitMiddleware(run_limit=model_call_limit, exit_behavior="end"))
-    middleware.append(ToolCallLimitMiddleware(run_limit=tool_call_limit))
-    for tool_name, limit in (tool_limits or {}).items():
-        middleware.append(ToolCallLimitMiddleware(tool_name=tool_name, run_limit=limit))
-    return middleware
-'''),
-    md("Here is the call limit at work: the same two specialists, now built by the packaged `pricing_subagents()` (which adds its own per-specialist guardrails), with a budget of 3 model calls on top. Instead of erroring or looping, the run ends cleanly and says why."),
-    code('''
 from agents.pricing_research_agent import pricing_subagents
 
 budget_agent = create_deep_agent(
@@ -802,7 +731,7 @@ budget_agent = create_deep_agent(
     system_prompt="""You are TechHub's pricing lead.
 Delegate catalog lookups and market research to your specialists, then compare.""",
     subagents=pricing_subagents(DEEP_AGENT_SMALL_MODEL),
-    middleware=[TodoListMiddleware(), *fault_tolerance_middleware(model_call_limit=3)],
+    middleware=[TodoListMiddleware(), ModelCallLimitMiddleware(run_limit=3, exit_behavior="end")],
 )
 
 with trace_link("Guardrails: model call limit"):
@@ -827,7 +756,7 @@ show(result, 400)
 | Harness: memory architecture | Thread files | `StateBackend` (the default route) | `/reports/*.md` that follow-ups build on |
 | Harness: memory architecture | Routing | `CompositeBackend`: `/harness/` on disk, `/memories/` in the store | Read-only org files, shared analyst preferences |
 | Harness: steering and guardrails | Human-in-the-loop | `interrupt_on` | Approval before any price change |
-| Harness: steering and guardrails | Research budget and fault tolerance | `AGENTS.md` caps, `think_tool`, a provider-side search cap, retry, fallback, and call-limit middleware | Bounded, cited research that survives provider errors |
+| Harness: steering and guardrails | Research budget | `AGENTS.md` caps, `think_tool`, a provider-side search cap, `ModelCallLimitMiddleware` | Bounded, cited research that ends cleanly |
 | Runtime | Threads, checkpoints, store | `thread_id`, `MemorySaver`, `InMemoryStore` | Conversations that resume; memory that outlives them |
 
 **Try it in Studio:** `langgraph dev` serves `pricing_research_agent`.
