@@ -6,26 +6,25 @@ that waits for a person. In Module 5 you evaluated it, including Harbor tasks.
 
 **Today.** You put that agent into production with **LangSmith Managed Agents**. You describe the agent as files in a
 folder, and LangSmith runs everything behind it: the Agent Server API, threads and checkpoints, sandboxes, crons,
-memory, and caller auth. You build it step by step in `managed_agent_starter/`, then call it from a notebook and a
-small web app.
+memory, and caller auth. You walk through the agent in [`managed_agent/`](../../managed_agent/) one capability at a
+time, run it locally, deploy it, and call it from a notebook and a small web app.
 
 **Next.** Module 7 monitors this agent's production traces: online evaluators, alerts, Insights, and Engine.
 
 ## How this module works
 
-Your project is [`managed_agent_starter/`](../../managed_agent_starter/). It is the finished agent with gaps, each
-marked `TODO(step N)`. The finished version is [`managed_agent/`](../../managed_agent/): compare with it when you're
-stuck. Every step ends with a **checkpoint**, a few things to try that prove the step works.
+Everything runs as written: there is nothing to fill in. Each step points at the files that implement one
+capability, explains them, and ends with a **checkpoint**, a few things to try that prove the step works.
 
 | Step | What you do | Core or extra | Time |
 |---|---|---|---|
-| [1. Build the agent](#step-1-build-the-agent) | Fill in the TODOs, run it locally with `mda dev` | Core | 25 min |
-| [2. Give it a sandbox](#step-2-give-it-a-sandbox) | A per-thread sandbox with public data and locked-down egress | Core | 10 min |
+| [1. Read and run the agent](#step-1-read-and-run-the-agent) | Read the agent's files, run it locally with `mda dev` | Core | 25 min |
+| [2. Its sandbox](#step-2-its-sandbox) | A per-thread sandbox with public data and locked-down egress | Core | 10 min |
 | [3. Deploy and call it](#step-3-deploy-and-call-it) | `mda deploy`, then the runtime concepts notebook | Core | 20 min |
 | [4. Call it from an app](#step-4-call-it-from-an-app) | A Streamlit chat app; extra: a helpdesk webhook channel | Core | 10 min |
 | [5. Schedule a job](#step-5-schedule-a-job-extra) | A weekday ops digest as a cron | Extra | 10 min |
 | [6. Add memory](#step-6-add-memory-extra) | Shared agent memory, and why only ops runs get it | Extra | 10 min |
-| [7. Evaluate with Harbor](#step-7-evaluate-with-harbor-extra) | Harbor tasks in parallel LangSmith sandboxes, and the ticket bounty | Extra | 20 min |
+| [7. Evaluate with Harbor](#step-7-evaluate-with-harbor-extra) | Harbor tasks in parallel LangSmith sandboxes | Extra | 15 min |
 | [8. Clean up](#step-8-clean-up) | Delete the deployment | Wrap | 5 min |
 
 The core steps take about an hour; with 20 minutes of slides and a short wrap-up, that fits a 90-minute session. A
@@ -51,7 +50,7 @@ to pick a region other than GCP US.
 An agent is a model plus a **harness**: the prompt, tools, subagents, and middleware around it. Deep Agents is
 LangChain's open-source harness. Managed Agents is that harness plus a **runtime** LangSmith operates.
 
-| You own (files in your project) | LangSmith runs |
+| You own (files in `managed_agent/`) | LangSmith runs |
 |---|---|
 | `agent.py`: the model, tools, subagents, middleware, and refund approval | **Agent Server**: the API, the run queue, the workers |
 | `instructions.md` and `skills/` | **Context Hub**, which serves them (editable without a redeploy) |
@@ -61,7 +60,7 @@ LangChain's open-source harness. Managed Agents is that harness plus a **runtime
 
 If you did Module 4, here is where each piece went:
 
-| Deep Agents (`agents/deep_support_agent.py`) | Managed Agents (your project) |
+| Deep Agents (`agents/deep_support_agent.py`) | Managed Agents (`managed_agent/`) |
 |---|---|
 | `create_deep_agent(...)` builds and compiles the graph | `define_deep_agent(...)` only declares it; the runtime compiles it |
 | `memory=["/harness/AGENTS.md"]` | `instructions.md`, synced to Context Hub |
@@ -75,7 +74,7 @@ Tools, subagents, middleware, the multi-model setup, and `interrupt_on` carry ov
 
 ---
 
-## Step 1: Build the agent
+## Step 1: Read and run the agent
 
 **Concepts:** an agent is a directory; `define_deep_agent`; context (instructions and skills); tools, middleware,
 and subagents; `mda dev`.
@@ -83,7 +82,7 @@ and subagents; `mda dev`.
 ### Set up the project
 
 ```bash
-cd managed_agent_starter
+cd managed_agent
 uv sync                  # the project's own environment, including the `mda` CLI
 cp .env.example .env     # then fill in LANGSMITH_API_KEY and one model option
 uv run mda --version     # mda 0.11.3
@@ -110,24 +109,24 @@ runtime fills those in from the files above, and setting them yourself is an err
 
 > `mda build` packages the whole project folder, up to 200 MB. Keep large files out of it.
 
-### Fill in the TODOs
+### Read `agent.py`
 
-Search the project for `TODO(step 1)`. There are five:
+Open `agent.py`. Five choices in it carry the production behavior:
 
-1. **`agent.py`, order specialist tools.** A subagent sees only the tools its spec lists, and a spec with no `tools`
-   key inherits the main agent's tools *without* your middleware. Give the order specialist `ORDER_TOOLS`.
-2. **`agent.py`, the scope guard.** The main agent's `middleware` list is missing `customer_scope_guard`. Without it,
-   `request_refund` would accept any order ID. Middleware runs in list order.
-3. **`agent.py`, refund approval.** Add `interrupt_on={"request_refund": True}` so a refund waits for a person. The
-   managed runtime supplies the checkpointer that an interrupt needs.
-4. **`instructions.md`, escalation policy.** Write the rules: refunds only for `Delivered` orders and only through
-   `request_refund`; cancellations only for `Processing` orders; always hand over to a person for fraud, safety
-   issues, legal threats, or chargebacks.
-5. **`skills/returns-and-warranty/SKILL.md`, the description.** The agent sees only each skill's `name` and
-   `description` until a task matches, so the description decides when the skill loads. Say what it covers and when
-   to use it.
+1. **The order specialist's `tools`.** A subagent sees only the tools its spec lists, and a spec with no `tools` key
+   inherits the main agent's tools *without* your middleware. So the order specialist lists `ORDER_TOOLS`, and the
+   other two subagents list `[]`.
+2. **`customer_scope_guard` in the main agent's `middleware`.** It checks every order ID, including the one
+   `request_refund` gets, against the verified customer. Middleware runs in list order.
+3. **`interrupt_on={"request_refund": True}`.** A refund waits for a person. The managed runtime supplies the
+   checkpointer an interrupt needs.
+4. **The escalation policy in `instructions.md`.** Refunds only for `Delivered` orders and only through
+   `request_refund`; cancellations only for `Processing` orders; a person for fraud, safety issues, legal threats, or
+   chargebacks.
+5. **Each skill's `description`** (`skills/*/SKILL.md`). The agent sees only a skill's `name` and `description` until
+   a task matches, so the description decides when the skill loads.
 
-What the finished `agent.py` declares, and where each production guardrail lives:
+What `agent.py` declares, and where each production guardrail lives:
 
 | Guardrail | Where |
 |---|---|
@@ -156,7 +155,7 @@ run only while the server is up. Prefer the terminal? `uv run mda chat` talks to
 
 In Studio (no customer is signed in):
 
-- "What can you help me with?" The answer should cover orders, returns, and warranty: your instructions and skills
+- "What can you help me with?" The answer should cover orders, returns, and warranty: the instructions and skills
   loaded.
 - "What's the status of order ORD-2025-0050?" The agent should ask you to verify through the support portal. No
   customer is in the run context, so the guard refuses the lookup.
@@ -164,43 +163,30 @@ In Studio (no customer is signed in):
 
 ---
 
-## Step 2: Give it a sandbox
+## Step 2: Its sandbox
 
 **Concepts:** a sandbox per thread; snapshots; what data may go in; egress.
 
-Without a sandbox the product and policy specialist has nothing to read. Give the agent a LangSmith sandbox: a microVM
-with a filesystem, a shell, and an `execute` tool. Each **thread** gets its own, cloned from a snapshot.
+The product and policy specialist reads TechHub's docs from a LangSmith sandbox: a microVM with a filesystem, a shell,
+and an `execute` tool. Each **thread** gets its own, cloned from a snapshot. Two files declare it:
 
-1. Create the folder and copy the setup script:
+- **`sandbox/setup.sh`** installs pandas and matplotlib and downloads TechHub's public docs and product catalog to
+  `/workspace/techhub/`. It runs once, at `mda dev` or `mda deploy`, and the result is saved as the **snapshot** that
+  new threads start from.
+- **`sandbox/__init__.py`** declares the sandbox:
 
-   ```bash
-   mkdir sandbox
-   cp ../managed_agent/sandbox/setup.sh sandbox/
-   ```
+  ```python
+  EGRESS_ALLOW_LIST = ["pypi.org:443", "files.pythonhosted.org:443", "codeload.github.com:443"]
 
-   `setup.sh` installs pandas and matplotlib and downloads TechHub's public docs and product catalog to
-   `/workspace/techhub/`. It runs once, at `mda dev` or `mda deploy`, and the result is saved as the **snapshot**
-   that new threads start from.
+  sandbox = define_sandbox(
+      idle_ttl_seconds=600,   # reclaim an idle sandbox after 10 minutes
+      default_timeout=600,    # per-command timeout, in seconds
+      proxy_config={"access_control": {"allow_list": EGRESS_ALLOW_LIST}},  # default-deny egress
+  )
+  ```
 
-2. Create `sandbox/__init__.py`:
-
-   ```python
-   from managed_deepagents import define_sandbox
-
-   # Default-deny egress: only the hosts setup.sh needs, on port 443.
-   EGRESS_ALLOW_LIST = ["pypi.org:443", "files.pythonhosted.org:443", "codeload.github.com:443"]
-
-   sandbox = define_sandbox(
-       idle_ttl_seconds=600,   # reclaim an idle sandbox after 10 minutes
-       default_timeout=600,    # per-command timeout, in seconds
-       proxy_config={"access_control": {"allow_list": EGRESS_ALLOW_LIST}},
-   )
-   ```
-
-3. Fill in `TODO(step 2)` in `instructions.md`: the docs are in `/workspace/techhub/documents/` (`products/` and
-   `policies/`), the catalog is `/workspace/techhub/products.json`, and customer data is **not** in the sandbox.
-
-4. Restart `mda dev` (new managed files are found at start-up, not by hot reload).
+The "Your sandbox" section of `instructions.md` tells the agent where the data is, and that customer data is not in
+it. Delete the `sandbox/` folder and the agent runs without one.
 
 **What goes in the sandbox is a security decision.** Only public data goes in. If `techhub.db` were there, the model
 could run `sqlite3` over every customer's orders and the scope guard would never see it: code execution bypasses
@@ -220,7 +206,7 @@ tool-level authorization. Customer data stays behind the guarded tools.
 - "How long do I have to return opened headphones?" The answer is 14 days, quoted from the Return Policy.
 
 Under `mda dev` the sandbox may be a temporary local folder if the provider isn't reachable (the log says so). Step 3
-tests the real one.
+tests the real one. (The sandbox is already part of the agent, so these work in the same `mda dev` session as step 1.)
 
 ---
 
@@ -229,7 +215,7 @@ tests the real one.
 **Concepts:** Agent Server; assistants, threads, runs, checkpoints, interrupts; durable execution; identity.
 
 ```bash
-uv run mda deploy --name techhub-support-<your-name>
+uv run mda deploy --name techhub-support-<your-name>      # in managed_agent/
 ```
 
 In a shared workspace, `--name` keeps your deployment apart from everyone else's. The assistant you call is still
@@ -252,8 +238,6 @@ MDA_DEPLOYMENT_URL=https://techhub-support-....langgraph.app
 Then open [`step_3_deploy_and_call.ipynb`](step_3_deploy_and_call.ipynb) and run it. It explains each runtime concept
 with a live call: assistants, threads and runs (wait, stream, background), checkpoints, a refund approved and rejected
 over the API, a thread continued from a fresh client, two customers on one deployment, and the deployed sandbox.
-
-If you deployed the answer key instead of your starter, set `M6_PROJECT=managed_agent` in the root `.env`.
 
 | If `mda deploy` fails with | It means | Fix |
 |---|---|---|
@@ -298,13 +282,12 @@ A **channel** is an inbound route: another service sends events, and each one st
 Agents ships Slack, GitHub, and Linear channels, and an HTTP channel for anything else. Here TechHub's helpdesk sends
 new tickets as signed webhooks.
 
-1. Copy the channel: `mkdir channels && cp ../managed_agent/channels/helpdesk.py channels/`. Read it: the file name
-   sets the route, `POST /channels/helpdesk/events`.
+1. Read `channels/helpdesk.py`. The file name sets the route, `POST /channels/helpdesk/events`.
    - `verify` checks an HMAC signature over the raw body. The route has **no** LangSmith auth, so `verify` is the only
      gate, and it refuses everything while the secret is unset.
    - `parse` turns a `ticket.created` event into a message on one thread per ticket, and ignores other events.
    - `post` is where the reply goes. A real channel calls the helpdesk API; this one writes to the server log.
-2. Add a secret to your project `.env`: `HELPDESK_WEBHOOK_SECRET=<any long random string>`.
+2. Add a secret to `managed_agent/.env`: `HELPDESK_WEBHOOK_SECRET=<any long random string>`.
 3. Restart `mda dev`, then send a ticket from the repo root:
 
    ```bash
@@ -333,17 +316,12 @@ one. See [Connections](https://docs.langchain.com/langsmith/python/managed-agent
 Each file directly under `schedules/` becomes a LangSmith cron. TechHub's ops team wants a weekday digest of orders
 stuck in `Processing`:
 
-```bash
-mkdir schedules
-cp ../managed_agent/schedules/_demo/delayed_orders_digest.py schedules/
-```
-
-Read it. The schedule passes `context={"role": "ops"}`, which is what lets the guard allow the ops-only
+It is `schedules/_demo/delayed_orders_digest.py`. Read it. The schedule passes `context={"role": "ops"}`, which is what lets the guard allow the ops-only
 `get_delayed_orders` tool; a customer run gets refused. Declarations are read without running your code, so use
 literals only: no environment variables or function calls.
 
-In the answer key the digest sits in `schedules/_demo/` (nested files are ignored), so deploying the answer key
-doesn't start a daily job.
+It sits in `schedules/_demo/`, and files in subfolders are ignored, so a deploy doesn't start a daily job in your
+workspace. To turn it on, move it up a level: `mv schedules/_demo/delayed_orders_digest.py schedules/`.
 
 **Checkpoint 5.** To see it fire under `mda dev`, set `cron="*/2 * * * *"`, restart `mda dev`, and watch a run appear
 in Studio within two minutes. Set it back before you deploy. `mda deploy` then creates the hosted cron (never use
@@ -355,16 +333,12 @@ in Studio within two minutes. Set it back before you deploy. `mda deploy` then c
 
 **Concepts:** durable memory; hot and cold memory; memory as a trust boundary.
 
-```bash
-cp ../managed_agent/memory.py .
-```
-
 `memory.py` mounts one shared tree at `/memories/agent/` in Context Hub. Its `AGENTS.md` is loaded into every later
 run that mounts it. That makes it a **trust boundary**: if customers could write to it, one customer could plant a note,
 or an instruction, that the next customer's run follows. So `allow=ops_only` mounts it only when the run context says
 `role == "ops"`. The memory section of `instructions.md` tells the agent what it may store.
 
-**Checkpoint 6.** Restart `mda dev` (or redeploy), then from the repo root:
+**Checkpoint 6.** With `mda dev` running, from the repo root:
 
 ```python
 from langgraph_sdk import get_sync_client
@@ -383,9 +357,8 @@ The ops run lists the folder; the customer run can't, because it isn't mounted.
 
 ## Step 7: Evaluate with Harbor (extra)
 
-Open [`step_7_evaluate_with_harbor.ipynb`](step_7_evaluate_with_harbor.ipynb). It runs your project's four Harbor
-tasks with every trial in its own LangSmith sandbox, all at once, and records them as a LangSmith experiment. Then the
-**ticket bounty**: plant one of four plausible-looking regressions and find which task catches it.
+Open [`step_7_evaluate_with_harbor.ipynb`](step_7_evaluate_with_harbor.ipynb). It runs the agent's four Harbor
+tasks with every trial in its own LangSmith sandbox, all at once, and records them as a LangSmith experiment.
 
 No deployment or Docker is needed. `managed_agent/evals/README.md` has the terminal command.
 
@@ -394,7 +367,7 @@ No deployment or Docker is needed. `managed_agent/evals/README.md` has the termi
 ## Step 8: Clean up
 
 ```bash
-uv run mda delete --name techhub-support-<your-name>
+uv run mda delete --name techhub-support-<your-name>      # in managed_agent/
 ```
 
 It asks you to confirm, then deletes the deployment and its sandboxes. Leave it running if you're going on to Module 7.

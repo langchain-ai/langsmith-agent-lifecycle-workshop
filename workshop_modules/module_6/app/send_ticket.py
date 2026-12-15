@@ -10,7 +10,7 @@ belongs to the ticket's conversation), so there the reply shows up where `post` 
     uv run python workshop_modules/module_6/app/send_ticket.py --url "$MDA_DEPLOYMENT_URL"
     uv run python workshop_modules/module_6/app/send_ticket.py --unsigned            # see verify refuse it
 
-Options: --project (default managed_agent_starter), --ticket, --subject, --body.
+Options: --project (default managed_agent), --ticket, --subject, --body.
 """
 
 import argparse
@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://localhost:2024")
-parser.add_argument("--project", default="managed_agent_starter")
+parser.add_argument("--project", default="managed_agent")
 parser.add_argument("--ticket", default=f"HD-{int(time.time()) % 100000}")
 parser.add_argument("--subject", default="Return window for opened headphones")
 parser.add_argument("--body", default="I opened my headphones last week and they don't fit well. "

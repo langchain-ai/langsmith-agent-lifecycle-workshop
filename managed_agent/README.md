@@ -4,7 +4,7 @@ The Module 4 deep agent (`agents/deep_support_agent.py`) as a [LangSmith Managed
 
 > Managed Agents is in beta on LangSmith Cloud (GCP US by default, plus GCP EU, GCP APAC, AWS US, and Azure US; the Tool Gateway isn't available on Azure US), Bring Your Own Cloud (CLI and SDK 0.10 or later), and self-hosted LangSmith v0.18 or later (0.11 or later). On Cloud, set `LANGSMITH_ENDPOINT` before the first deploy to pick a non-default region. This project pins `managed-deepagents==0.11.3`.
 
-This is the **answer key** for Module 6. Learners build it step by step in `managed_agent_starter/`, following
+Module 6 walks through this project step by step: see
 [`workshop_modules/module_6/README.md`](../workshop_modules/module_6/README.md).
 
 ## Run it
@@ -23,8 +23,8 @@ uv run mda delete    # tear down when finished (asks to confirm)
 
 Pass the verified customer as run context, for example `{"customer_id": "CUST-003"}`.
 
-After editing this project, regenerate the starter: `uv run python scripts/make_module6_starter.py` from the repo
-root.
+Then follow the [Module 6 guide](../workshop_modules/module_6/README.md) for the notebook, the chat app, and the
+helpdesk channel.
 
 ## Layout
 

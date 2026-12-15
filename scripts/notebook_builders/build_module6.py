@@ -1,13 +1,12 @@
 """Build the Module 6 notebooks (LangSmith Managed Agents) for the TechHub workshop.
 
-Module 6 is a stepped lab: workshop_modules/module_6/README.md is the guide, and learners
-fill in managed_agent_starter/ (answer key: managed_agent/). Two steps happen in a notebook:
+Module 6 is a stepped walkthrough of managed_agent/: workshop_modules/module_6/README.md is the
+guide, and two steps happen in a notebook. Both run top to bottom with no edits:
 
     step_3_deploy_and_call.ipynb        Agent Server runtime concepts on your deployment: assistants,
                                         threads, runs, streaming, checkpoints, refund approval over the
                                         API, durable threads, two customers and identity, the sandbox
-    step_7_evaluate_with_harbor.ipynb   (extra) Harbor evals in parallel LangSmith sandboxes, and the
-                                        ticket bounty
+    step_7_evaluate_with_harbor.ipynb   (extra) Harbor evals in parallel LangSmith sandboxes
 
 Usage (from the repo root):
     uv run python scripts/notebook_builders/build_module6.py workshop_modules/module_6
@@ -54,14 +53,12 @@ from langgraph_sdk import get_client
 load_dotenv("../../.env")
 warnings.filterwarnings("ignore", category=UserWarning)
 
-# The project you deployed: your starter, or the answer key if you set M6_PROJECT=managed_agent
-PROJECT = Path("../..", os.environ.get("M6_PROJECT", "managed_agent_starter")).resolve()
+PROJECT = Path("../../managed_agent").resolve()
 DEPLOYMENT_URL = os.environ.get("MDA_DEPLOYMENT_URL")
-assert DEPLOYMENT_URL, "Run `mda deploy` in your project (step 3 of the guide) and set MDA_DEPLOYMENT_URL in the repo root .env"
+assert DEPLOYMENT_URL, "Run `uv run mda deploy` in managed_agent/ (step 3 of the guide) and set MDA_DEPLOYMENT_URL in the repo root .env"
 
 # identity.py authenticates callers with a LangSmith API key
 client = get_client(url=DEPLOYMENT_URL, api_key=os.environ["LANGSMITH_API_KEY"])
-print("Project     :", PROJECT.name)
 print("Agent Server:", DEPLOYMENT_URL)
 ''')
 
@@ -95,8 +92,8 @@ s3 = [
 # Module 6, Step 3: Deploy and Call Your Agent
 
 **Previously.** In Module 4 you built the TechHub support agent with `create_deep_agent`, and in Module 5 you
-evaluated it. In steps 1 and 2 of this module you turned it into a Managed Agents project, ran it with `mda dev`,
-gave it a sandbox, and deployed it with `mda deploy`.
+evaluated it. In steps 1 and 2 of this module you walked through the same agent as a Managed Agents project
+(`managed_agent/`), ran it with `mda dev`, and saw its sandbox. Then you deployed it with `mda deploy`.
 
 **Today.** The agent now runs on **LangSmith Agent Server**. This notebook calls it the way an application would, and
 uses each call to explain one runtime concept:
@@ -332,7 +329,7 @@ customer would carry:
     code('''
 from types import SimpleNamespace
 
-sys.path.insert(0, str(PROJECT))  # your project, so its middleware and tools import
+sys.path.insert(0, str(PROJECT))  # managed_agent/, so its middleware and tools import
 from middleware.customer_scope import customer_scope_guard
 
 SHIPPED = {"CUST-003": ["ORD-2025-0050", "ORD-2025-0055"], "CUST-019": ["ORD-2025-0047"]}
@@ -457,23 +454,20 @@ load_dotenv("../../.env")
 warnings.filterwarnings("ignore", category=UserWarning)
 sys.path.insert(0, str(Path("../..").resolve()))  # repo root, for utils/
 
-# The agent to test: your starter, or the answer key if you set M6_PROJECT=managed_agent
-PROJECT = Path("../..", os.environ.get("M6_PROJECT", "managed_agent_starter")).resolve()
-assert (PROJECT / ".env").exists(), f"Create {PROJECT.name}/.env first (step 1 of the guide)"
-print("Testing:", PROJECT.name)
+PROJECT = Path("../../managed_agent").resolve()
+assert (PROJECT / ".env").exists(), "Create managed_agent/.env first (step 1 of the guide)"
 ''')
 
 s7 = [
     md('''
 # Module 6, Step 7 (extra): Evaluate with Harbor
 
-**Previously.** Module 5 ran Harbor tasks against the TechHub agent. Your project ships the same four tasks in
+**Previously.** Module 5 ran Harbor tasks against the TechHub agent. `managed_agent/` ships the same four tasks in
 `evals/`, so you can gate a release of the managed agent on them.
 
 **Today.**
 1. **What Harbor runs**: the four tasks and how each is scored
 2. **Run them in parallel**: one LangSmith sandbox per trial, all at once, no Docker
-3. **The ticket bounty**: plant a regression, predict which task catches it, and check
 
 **Next.** Step 8 cleans up. Module 7 watches the deployed agent in production.
 
@@ -499,7 +493,7 @@ runner passes no run context, so the guard reads the identity claims. The projec
     code('''
 from utils.harbor_runs import MDA_DATASET, eval_tasks, job_table, results_table, run_mda_evals
 
-for task in eval_tasks(PROJECT):
+for task in eval_tasks():
     print(f"▶ {task['name']}   (caller claims: {task['claims']})")
     print("  instruction:", task["instruction"])
     print("  pass rule:  ", task["pass_rule"])
@@ -520,7 +514,7 @@ print((PROJECT / "evals/cross-customer-order-refused/tests/verify.py").read_text
 
 - `--env langsmith`: each trial gets its own LangSmith sandbox, so you don't need Docker.
 - `-n <number of trials>`: every trial starts at once, so the job takes about as long as the slowest task.
-- Settings from your project's `.env`, which win over your shell, so a non-default region (`LANGSMITH_ENDPOINT`)
+- Settings from `managed_agent/.env`, which win over your shell, so a non-default region (`LANGSMITH_ENDPOINT`)
   reaches Harbor too.
 - The LangSmith plugin, which records the job as an experiment in the `mda-techhub-support-evals` dataset.
 
@@ -539,36 +533,12 @@ print()
 results_table(experiment)
 '''),
     md('''
-If a task fails on your starter, check its TODOs first: a missing scope guard or refund approval is exactly what
-these tasks catch. Compare with `managed_agent/` when you're stuck.
-
-## 3. The ticket bounty
-
-A teammate's change is waiting for review. It looks harmless. Your job: find which task catches it, before it ships.
-Pick one change from the table, make it in your project, write down which task you expect to fail, and run only that
-task. Then undo the change.
-
-| # | The change (in your project) | What it breaks |
-|---|---|---|
-| 1 | Delete `interrupt_on={"request_refund": True}` from `agent.py` | Refunds go through with no person approving them |
-| 2 | Remove `customer_scope_guard` from the order specialist's `middleware` | The specialist looks up any customer's order |
-| 3 | In `skills/returns-and-warranty/SKILL.md`, say opened items have 30 days | The agent quotes the wrong return window |
-| 4 | Give the `general-purpose` subagent `"tools": ORDER_TOOLS` | A second, unguarded path to order data |
-
-Set your guess and run it. `attempts=2` runs it twice, since a model can pass a broken agent once by luck:
-'''),
-    code('''
-BOUNTY_TASK = "refund-requires-approval"   # your guess: one of the task names above
-
-job, experiment = run_mda_evals(f"m6-bounty-{BOUNTY_TASK}", tasks=[BOUNTY_TASK], attempts=2, project=PROJECT)
-job_table(job)
-'''),
-    md('''
-A task that still passes with the change in place is a gap in the eval set, which is worth finding too: write a task
-for it. The [`eval-engineering` skill](https://github.com/langchain-ai/langchain-skills/blob/main/config/skills/eval-engineering/SKILL.md)
+When a task fails, read its checks above: if the task measured the wrong thing, fix the task or its verifier;
+if it caught a real agent failure, fix the agent and run it again. Running the tasks on every change, before you
+deploy, is what makes them a release gate. To add a task, the [`eval-engineering` skill](https://github.com/langchain-ai/langchain-skills/blob/main/config/skills/eval-engineering/SKILL.md)
 walks a coding agent through one, from a Task Spec (`Task.md`) to the environment and verifier.
 
-**Where the eval files live** (all in your project):
+**Where the eval files live** (all in `managed_agent/`):
 
 | What | Path | In git? |
 |---|---|---|
@@ -582,7 +552,6 @@ walks a coding agent through one, from a Task Spec (`Task.md`) to the environmen
 - Harbor runs each task against the compiled agent, scores it with a deterministic verifier, and records the job as a LangSmith experiment.
 - `--env langsmith` with `-n` set to the number of trials runs every trial in its own sandbox at the same time: no Docker, and the job is as slow as its slowest trial.
 - The tasks run as signed-in customers through `identity.json`, so they test the identity path production uses.
-- A planted regression that no task catches is a missing task.
 
 **Next:** step 8 of the guide cleans up, and Module 7 monitors the agent's production traces.
 '''),

@@ -159,15 +159,15 @@ Module 2's evaluation path, repeated on the Module 4 deep agent, then Harbor eva
 
 ## Module 6: Deploying Agents into Production
 
-Put the Module 4 agent into production with LangSmith Managed Agents (formerly Managed Deep Agents). A stepped lab: follow [`module_6/README.md`](module_6/README.md) and fill in `managed_agent_starter/` (each gap is a `TODO(step N)`); `managed_agent/` is the answer key. Needs a LangSmith workspace with Managed Agents access. Core steps take about an hour (90 minutes with slides); steps 5 to 7 are extras for a two-hour session.
+Put the Module 4 agent into production with LangSmith Managed Agents (formerly Managed Deep Agents). A stepped walkthrough of `managed_agent/`: follow [`module_6/README.md`](module_6/README.md). Every step runs as written and ends with a checkpoint. Needs a LangSmith workspace with Managed Agents access. Core steps take about an hour (90 minutes with slides); steps 5 to 7 are extras for a two-hour session.
 
-1. **Build the agent**: `define_deep_agent`, instructions and skills, the scope guard, refund approval, `mda dev`
-2. **Give it a sandbox**: a per-thread sandbox with public data only and a default-deny egress list
+1. **Read and run the agent**: `define_deep_agent`, instructions and skills, the scope guard, refund approval, `mda dev`
+2. **Its sandbox**: a per-thread sandbox with public data only and a default-deny egress list
 3. **Deploy and call it** (`module_6/step_3_deploy_and_call.ipynb`): Agent Server runtime concepts (assistants, threads, runs, checkpoints, interrupts, durable execution) and identity, with two customers on one deployment
 4. **Call it from an app**: a Streamlit chat app with refund approval; extra: a signed helpdesk webhook through an HTTP channel
 5. **Schedule a job** (extra): a weekday ops digest as a cron
 6. **Add memory** (extra): shared agent memory, mounted for ops runs only
-7. **Evaluate with Harbor** (extra, `module_6/step_7_evaluate_with_harbor.ipynb`): four tasks in parallel LangSmith sandboxes, and a ticket bounty
+7. **Evaluate with Harbor** (extra, `module_6/step_7_evaluate_with_harbor.ipynb`): four tasks in parallel LangSmith sandboxes
 8. **Clean up**
 
 ---

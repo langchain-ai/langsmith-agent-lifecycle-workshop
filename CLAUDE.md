@@ -12,7 +12,7 @@ The workshop progresses through these modules:
 3. **Production Deployment** - Deploying to LangSmith with online evaluation and data flywheels
 4. **Deep Agents 101 → 201** - A pricing research deep agent (101), then the support agent rebuilt on the Deep Agents harness: harness engineering, guardrails, dynamic subagents, verification loops, multi-model, and Jev (201)
 5. **Advanced Evaluation** - Module 2's evaluation path on the deep agent (baseline, eval-driven development, judge alignment, Jev), then Harbor evals in sandboxes
-6. **Managed Agents (formerly MDA)** - A stepped lab (`workshop_modules/module_6/README.md`): learners fill in `managed_agent_starter/`; `managed_agent/` is the answer key. Build, sandbox, deploy and runtime concepts, a chat app and HTTP channel, schedules, memory, Harbor evals
+6. **Managed Agents (formerly MDA)** - A stepped walkthrough (`workshop_modules/module_6/README.md`) of `managed_agent/`: build, sandbox, deploy and runtime concepts, a chat app and HTTP channel, schedules, memory, Harbor evals. Runs as written, no fill-in TODOs (hands-on challenges live in Instruqt)
 7. **Monitoring, Governance & Self-Improvement** - One synthetic day of the deep agent's production traces: online evaluators, alerts and routing, Insights, Engine, trace masking, and LLM Gateway policies. Runs with no API key
 
 `managed_agent/README.md` and `managed_agent/evals/README.md` cover the Module 6 deploy and eval steps.
@@ -147,7 +147,7 @@ agent = create_db_agent(model="anthropic:claude-sonnet-4")
 
 ### Deployment
 - `langgraph.json` - Defines 8 deployable graphs for LangSmith (incl. `deep_support_agent`, `pricing_research_agent`)
-- `managed_agent/` - Separate uv project: the MDA version of the support agent (`agent.py`, `model.py`, `channels/`, `evals/` Harbor tasks). Deploy with `mda`, not `langgraph.json`. `managed_agent_starter/` is its generated Module 6 starter
+- `managed_agent/` - Separate uv project: the MDA version of the support agent (`agent.py`, `model.py`, `channels/`, `evals/` Harbor tasks). Deploy with `mda`, not `langgraph.json`
 - Each deployment imports from `deployments/` and sets `use_checkpointer=False`
 
 ## Database Schema
@@ -279,11 +279,10 @@ model.with_structured_output(OutputSchema)
 - `managed_agent/` mirrors the Module 4 support agent; keep the two in sync. `middleware/fault_tolerance.py` is a copy;
   `middleware/customer_scope.py` extends the Module 4 guard for MDA (identity claims win over run context, ops-only tools)
 - Managed fields (`backend`, `store`, `checkpointer`, `memory`, `skills`, `system_prompt`) are never set in `define_deep_agent`
-- Stepped lab: `workshop_modules/module_6/README.md` is the guide. `managed_agent_starter/` is generated from `managed_agent/`
-  by `scripts/make_module6_starter.py` (TODO blanks, later-step files left out); edit the answer key and the generator,
-  never the starter, then regenerate. `tests/test_module6.py` fails if they drift
-- Two notebooks from `scripts/notebook_builders/build_module6.py`: `step_3_deploy_and_call` (needs `MDA_DEPLOYMENT_URL`;
-  `M6_PROJECT` picks the project, default the starter) and `step_7_evaluate_with_harbor` (no deployment). No online
+- Stepped walkthrough: `workshop_modules/module_6/README.md` is the guide. Everything in the repo runs as written: no
+  TODOs or fill-in cells in the guide or notebooks. Hands-on challenges belong in the Instruqt track
+- Two notebooks from `scripts/notebook_builders/build_module6.py`: `step_3_deploy_and_call` (needs `MDA_DEPLOYMENT_URL`)
+  and `step_7_evaluate_with_harbor` (no deployment). No online
   evaluator here: Module 7 owns online evals
 - `channels/helpdesk.py` is an HTTP channel: `verify` checks an HMAC with `HELPDESK_WEBHOOK_SECRET` and refuses all
   when it's unset. Channel runs carry no `customer_id`, so the guard refuses order lookups; keep it that way
@@ -323,7 +322,6 @@ Optional configuration:
 - `GATEWAY_ENV_FILE` - a provisioned gateway env file to load chat-model credentials from (`/etc/lc_internal/gateway_env`
   on LangChain-managed Macs); used only when no provider key and no `LANGSMITH_GATEWAY` switch is set
 - `MDA_DEPLOYMENT_URL` - Agent Server URL the Module 6 notebook and app call
-- `M6_PROJECT` - Module 6: the project the notebooks use (default `managed_agent_starter`; set `managed_agent` for the answer key)
 - `M7_PROJECT` - Module 7: the tracing project the seeded day goes to in a project-based workspace (default: `techhub-deep-agent-production`)
 - `TECHHUB_AGENT_ID` / `TECHHUB_AGENT_ENVIRONMENT` - Module 7, agent-based workspaces only: the agent and environment (default `production`) the seeded day goes to. Never set `LANGSMITH_AGENT_ID` for this
 - `M7_INSIGHTS_REPORT_ID` - Module 7 Section 2: the id of a finished Insights report to read instead of the sample

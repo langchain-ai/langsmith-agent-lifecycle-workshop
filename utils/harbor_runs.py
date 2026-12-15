@@ -260,8 +260,7 @@ def run_mda_evals(
     an EU workspace (LANGSMITH_ENDPOINT) reaches Harbor too. Runs are recorded in the
     MDA_DATASET dataset in LangSmith.
 
-    project is the agent to test: managed_agent/ (the answer key, the default) or
-    managed_agent_starter/ (your Module 6 project). Its evals/ and .env are used.
+    project is the Managed Agents project to test (default managed_agent/). Its evals/ and .env are used.
 
     Returns (job folder, experiment name), like harbor_run().
     """
