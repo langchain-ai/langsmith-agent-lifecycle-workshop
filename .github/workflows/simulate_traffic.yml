@@ -76,9 +76,11 @@ jobs:
           uv run python simulations/run_simulation.py --count $COUNT --mode $MODE
         env:
           # Routes the simulated-user LLM through LangSmith's LLM Gateway
-          # (private beta) instead of a raw Anthropic key: the gateway
-          # authenticates with LANGSMITH_API_KEY and resolves the actual
-          # Anthropic credential from workspace Provider Secrets. Requires
+          # (private beta) instead of a raw provider key: the gateway
+          # authenticates with LANGSMITH_API_KEY and resolves the provider
+          # credential from workspace Provider Secrets. That workspace has an
+          # OpenAI secret but no ANTHROPIC_API_KEY (Anthropic calls return 424),
+          # so the simulated user runs on OpenAI, like the eval gate. Requires
           # langchain-anthropic>=1.5.1 (see pyproject.toml). This only covers
           # the local init_chat_model call that generates the simulated
           # user's turns (simulations/run_simulation.py) - the deployed agent
@@ -91,4 +93,4 @@ jobs:
           LANGSMITH_TRACING: "true"
           LANGSMITH_PROJECT: "langsmith-agent-lifecycle-workshop"
           LANGGRAPH_DEPLOYMENT_URL: ${{ secrets.LANGGRAPH_DEPLOYMENT_URL }}
-          WORKSHOP_MODEL: "anthropic:claude-haiku-4-5"
+          WORKSHOP_MODEL: "openai:gpt-5.4-mini"
