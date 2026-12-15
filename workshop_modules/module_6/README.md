@@ -11,6 +11,8 @@ time, run it locally, deploy it, and call it from a notebook and a small web app
 
 **Next.** Module 7 monitors this agent's production traces: online evaluators, alerts, Insights, and Engine.
 
+<img src="../../images/managed_agent_use_case.svg" width="900" alt="The TechHub support agent on LangSmith Managed Agents: customers, support staff and a helpdesk call one deployment, techhub-support, whose lead agent delegates to three subagents, while LangSmith runs Agent Server, a sandbox per thread, schedules and memory, and identity">
+
 ## How this module works
 
 Everything runs as written: there is nothing to fill in. Each step points at the files that implement one
