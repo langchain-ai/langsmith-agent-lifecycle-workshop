@@ -348,7 +348,9 @@ for context in [{"role": "ops"}, {"customer_id": "CUST-019"}]:
     thread = client.threads.create()
     run = client.runs.wait(thread["thread_id"], "techhub-support", context=context, input={"messages": [
         {"role": "user", "content": "Run ls on /memories/agent/ and paste the raw result."}]})
-    print(context, run["messages"][-1]["content"])
+    content = run["messages"][-1]["content"]
+    text = content if isinstance(content, str) else "".join(block.get("text", "") for block in content)
+    print(context, text)
 ```
 
 The ops run lists the folder; the customer run can't, because it isn't mounted.
