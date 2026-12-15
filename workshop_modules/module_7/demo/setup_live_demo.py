@@ -136,7 +136,7 @@ def _insights(project_name: str, check_only: bool, model_config_id: str | None =
         handle.close()
         config_path = Path(handle.name)
     if cli is None:
-        return "Insights: the langsmith CLI is not installed; start the insight in the UI (DEMO_GUIDE.md, step 2)."
+        return "Insights: the langsmith CLI is not installed; start the insight in the UI."
     env = {**os.environ}
     listed = subprocess.run(
         [cli, "insights", "config", "list", "--project", project_name, "--format", "json"],
@@ -144,7 +144,7 @@ def _insights(project_name: str, check_only: bool, model_config_id: str | None =
     )
     if listed.returncode != 0:
         # Without the list we cannot tell whether the insight exists, so start nothing rather than a duplicate.
-        return "Insights: could not list existing configurations; nothing started. Check in the UI (DEMO_GUIDE.md, step 2)."
+        return "Insights: could not list existing configurations; nothing started. Check in the UI."
     if config["name"] in listed.stdout:
         return f"Insights: a configuration named '{config['name']}' exists; nothing started."
     if check_only:
@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print()
     print(f"📊 Project: {dest.url or dest.where}")
-    print("Next: open workshop_modules/module_7/demo/DEMO_GUIDE.md. Just before you present, run this script with --send-live.")
+    print("Next: just before you present, run this script with --send-live.")
     return 0
 
 
