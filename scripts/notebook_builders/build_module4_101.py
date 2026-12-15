@@ -774,5 +774,7 @@ nb.cells = cells
 for i, cell in enumerate(cells):  # stable ids, so regenerating gives a clean diff
     cell["id"] = f"cell-{i:03d}"
 nb.metadata["kernelspec"] = {"display_name": "Python 3 (ipykernel)", "language": "python", "name": "python3"}
+# language_info lets JupyterLab highlight Python before a kernel starts.
+nb.metadata["language_info"] = {"name": "python", "codemirror_mode": {"name": "ipython", "version": 3}, "file_extension": ".py", "mimetype": "text/x-python", "pygments_lexer": "ipython3"}
 nbf.write(nb, OUT / "section_1_deep_agents_101.ipynb")
 print("wrote", OUT / "section_1_deep_agents_101.ipynb", len(cells), "cells")
