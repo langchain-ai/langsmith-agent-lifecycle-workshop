@@ -14,15 +14,21 @@ This demonstrates LangGraph primitives for complex orchestration:
 - Subgraphs (supervisor agent as a node)
 """
 
+import logging
 from typing import Literal, NamedTuple
 
 from langchain.chat_models import init_chat_model
 from langchain_community.utilities import SQLDatabase
+from langchain_core.exceptions import (
+    ModelAuthenticationError,
+    ModelPermissionDeniedError,
+)
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import MemorySaver
-from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import Command, interrupt
 from langgraph.runtime import Runtime
+from openai import AuthenticationError, PermissionDeniedError
 from typing_extensions import Annotated, TypedDict
 
 # Import other agent factory functions
@@ -32,6 +38,8 @@ from agents.supervisor_agent import create_supervisor_agent
 from config import DEFAULT_MODEL, Context
 from tools import get_customer_orders
 from tools.database import get_database
+
+logger = logging.getLogger(__name__)
 
 # ============================================================================
 # CUSTOM STATE SCHEMA
@@ -154,14 +162,8 @@ def validate_customer_email(email: str, db: SQLDatabase) -> CustomerInfo | None:
 def query_router(
     state: IntermediateState,
     runtime: Runtime[Context],
-) -> Command[Literal["verify_customer", "supervisor_agent"]]:
-    """Route query based on verification needs.
-
-    Logic:
-    1. If customer already verified from earlier in the thread → supervisor_agent
-    2. If query needs verification → verify_customer
-    3. Otherwise → supervisor_agent
-    """
+) -> Command[Literal["verify_customer", "supervisor_agent", "__end__"]]:
+    """Route the query based on verification status and classifier output."""
     # Already verified? Skip to supervisor agent
     if state.get("customer_id"):
         return Command(goto="supervisor_agent")
@@ -169,9 +171,25 @@ def query_router(
     # Not already verified - classify query to see if verification is needed
     last_message = state["messages"][-1]
     model = runtime.context.model if runtime.context is not None else DEFAULT_MODEL
-    query_classification = classify_query_intent(
-        last_message.content, model=model
-    )
+    try:
+        query_classification = classify_query_intent(last_message.content, model=model)
+    except (
+        ModelAuthenticationError,
+        ModelPermissionDeniedError,
+        AuthenticationError,
+        PermissionDeniedError,
+    ):
+        logger.exception("Query classification failed due to a provider access error")
+        return Command(
+            update={
+                "messages": [
+                    AIMessage(
+                        content="Sorry, our support assistant is temporarily unavailable. Please try again shortly."
+                    )
+                ]
+            },
+            goto=END,
+        )
 
     # Route based on classification
     if query_classification.get("requires_verification"):
