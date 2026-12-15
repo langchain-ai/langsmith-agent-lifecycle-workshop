@@ -107,6 +107,8 @@ uses each call to explain one runtime concept:
 
 **Next.** Step 4 puts a chat app in front of the same API. Module 7 watches this agent's production traces.
 
+<img src="../../images/managed_agent_use_case.svg" width="900" alt="The TechHub support agent on LangSmith Managed Agents: customers, support staff and a helpdesk call one deployment, techhub-support, whose lead agent delegates to three subagents, while LangSmith runs Agent Server, a sandbox per thread, schedules and memory, and identity">
+
 You need `MDA_DEPLOYMENT_URL` in the repo root `.env` (the URL `mda deploy` printed).
 '''),
     md("## Setup"),

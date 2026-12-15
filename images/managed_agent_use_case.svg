@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 860" width="1600" height="860" font-family="Inter, Helvetica, Arial, sans-serif">
+  <title>TechHub support agent on LangSmith Managed Agents: three callers, one deployment, and what LangSmith runs</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#030710"/>
+    </marker>
+  </defs>
+  <rect width="1600" height="860" fill="#F4F9FE"/>
+
+  <!-- Column headers -->
+  <g font-size="20" font-weight="600" fill="#5A6472" letter-spacing="1">
+    <text x="40" y="58">WHO CALLS IT</text>
+    <text x="470" y="58">ONE MANAGED DEPLOYMENT</text>
+    <text x="1210" y="58">WHAT LANGSMITH RUNS</text>
+  </g>
+
+  <!-- Callers -->
+  <g>
+    <rect x="40" y="90" width="350" height="190" rx="18" fill="#FFFFFF" stroke="#030710" stroke-width="2"/>
+    <text x="66" y="134" font-size="28" font-weight="700" fill="#030710">Customers</text>
+    <text x="66" y="172" font-size="20" fill="#2A3442">TechHub chat app or the API</text>
+    <text x="66" y="206" font-size="20" fill="#2A3442">Ask about their own orders,</text>
+    <text x="66" y="232" font-size="20" fill="#2A3442">products and policies</text>
+    <text x="66" y="262" font-size="17" font-family="Menlo, Consolas, monospace" fill="#1F5FA8">customer_id in run context</text>
+
+    <rect x="40" y="320" width="350" height="190" rx="18" fill="#FFFFFF" stroke="#030710" stroke-width="2"/>
+    <text x="66" y="364" font-size="28" font-weight="700" fill="#030710">Support staff</text>
+    <text x="66" y="402" font-size="20" fill="#2A3442">Approve or reject refunds</text>
+    <text x="66" y="428" font-size="20" fill="#2A3442">before they run</text>
+    <text x="66" y="462" font-size="20" fill="#2A3442">Weekday digest of delayed</text>
+    <text x="66" y="488" font-size="20" fill="#2A3442">orders, on a schedule</text>
+
+    <rect x="40" y="550" width="350" height="190" rx="18" fill="#FFFFFF" stroke="#030710" stroke-width="2"/>
+    <text x="66" y="594" font-size="28" font-weight="700" fill="#030710">Helpdesk</text>
+    <text x="66" y="632" font-size="20" fill="#2A3442">Files tickets through a</text>
+    <text x="66" y="658" font-size="20" fill="#2A3442">signed webhook channel</text>
+    <text x="66" y="692" font-size="20" fill="#2A3442">No customer_id, so no</text>
+    <text x="66" y="718" font-size="20" fill="#2A3442">order lookups</text>
+  </g>
+
+  <!-- Arrows into the deployment -->
+  <g stroke="#030710" stroke-width="2.5" fill="none" marker-end="url(#arrow)">
+    <path d="M 390 185 L 466 250"/>
+    <path d="M 390 415 L 466 415"/>
+    <path d="M 390 645 L 466 580"/>
+  </g>
+
+  <!-- Deployment -->
+  <rect x="470" y="90" width="680" height="650" rx="24" fill="#FFFFFF" stroke="#030710" stroke-width="2.5"/>
+  <rect x="500" y="114" width="230" height="40" rx="20" fill="#7FC8FF"/>
+  <text x="615" y="141" font-size="19" font-family="Menlo, Consolas, monospace" fill="#030710" text-anchor="middle">techhub-support</text>
+
+  <!-- Lead agent -->
+  <rect x="500" y="176" width="620" height="250" rx="18" fill="#030710"/>
+  <text x="528" y="220" font-size="28" font-weight="700" fill="#FFFFFF">Lead agent</text>
+  <text x="528" y="262" font-size="20" fill="#C9D3E0">Plans, answers and delegates to specialists with</text>
+  <text x="984" y="262" font-size="18" font-family="Menlo, Consolas, monospace" fill="#7FC8FF">task</text>
+  <text x="528" y="322" font-size="18" font-family="Menlo, Consolas, monospace" fill="#7FC8FF">request_refund</text>
+  <text x="700" y="322" font-size="20" fill="#FFD27A">pauses until a person approves</text>
+  <g font-size="17" fill="#030710">
+    <rect x="528" y="352" width="196" height="44" rx="22" fill="#FFFFFF"/>
+    <text x="626" y="380" text-anchor="middle">Customer-scope guard</text>
+    <rect x="736" y="352" width="160" height="44" rx="22" fill="#FFFFFF"/>
+    <text x="816" y="380" text-anchor="middle">PII redaction</text>
+    <rect x="908" y="352" width="184" height="44" rx="22" fill="#FFFFFF"/>
+    <text x="1000" y="380" text-anchor="middle">Fault tolerance</text>
+  </g>
+
+  <!-- Delegation arrow -->
+  <path d="M 810 426 L 810 470" stroke="#030710" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Subagents -->
+  <g>
+    <rect x="500" y="476" width="196" height="196" rx="16" fill="#E6F3FF" stroke="#030710" stroke-width="1.5"/>
+    <text x="518" y="512" font-size="20" font-weight="700" fill="#030710">order-specialist</text>
+    <text x="518" y="548" font-size="18" fill="#2A3442">Order tools only</text>
+    <text x="518" y="576" font-size="18" fill="#2A3442">Its own guard and</text>
+    <text x="518" y="600" font-size="18" fill="#2A3442">PII redaction</text>
+
+    <rect x="712" y="476" width="196" height="196" rx="16" fill="#E6F3FF" stroke="#030710" stroke-width="1.5"/>
+    <text x="730" y="512" font-size="20" font-weight="700" fill="#030710">product-policy-</text>
+    <text x="730" y="536" font-size="20" font-weight="700" fill="#030710">specialist</text>
+    <text x="730" y="572" font-size="18" fill="#2A3442">Reads the public</text>
+    <text x="730" y="598" font-size="18" fill="#2A3442">product and policy</text>
+    <text x="730" y="624" font-size="18" fill="#2A3442">docs in the sandbox</text>
+
+    <rect x="924" y="476" width="196" height="196" rx="16" fill="#E6F3FF" stroke="#030710" stroke-width="1.5"/>
+    <text x="942" y="512" font-size="20" font-weight="700" fill="#030710">general-purpose</text>
+    <text x="942" y="548" font-size="18" fill="#2A3442">Declared on purpose</text>
+    <text x="942" y="576" font-size="18" fill="#2A3442">No tools, its own</text>
+    <text x="942" y="600" font-size="18" fill="#2A3442">middleware</text>
+  </g>
+
+  <!-- Runtime -->
+  <g>
+    <rect x="1210" y="90" width="350" height="146" rx="18" fill="#FFFFFF" stroke="#030710" stroke-width="2"/>
+    <text x="1236" y="132" font-size="24" font-weight="700" fill="#030710">Agent Server</text>
+    <text x="1236" y="168" font-size="19" fill="#2A3442">Threads, runs, checkpoints</text>
+    <text x="1236" y="194" font-size="19" fill="#2A3442">and streaming. Paused runs</text>
+    <text x="1236" y="220" font-size="19" fill="#2A3442">resume on the same thread</text>
+
+    <rect x="1210" y="254" width="350" height="146" rx="18" fill="#FFFFFF" stroke="#030710" stroke-width="2"/>
+    <text x="1236" y="296" font-size="24" font-weight="700" fill="#030710">Sandbox per thread</text>
+    <text x="1236" y="332" font-size="19" fill="#2A3442">TechHub docs and a shell</text>
+    <text x="1236" y="358" font-size="19" fill="#2A3442">Egress is denied by default</text>
+
+    <rect x="1210" y="418" width="350" height="146" rx="18" fill="#FFFFFF" stroke="#030710" stroke-width="2"/>
+    <text x="1236" y="460" font-size="24" font-weight="700" fill="#030710">Schedules and memory</text>
+    <text x="1236" y="496" font-size="19" fill="#2A3442">The weekday digest cron</text>
+    <text x="1236" y="522" font-size="19" fill="#2A3442">Shared memory, used by</text>
+    <text x="1236" y="548" font-size="19" fill="#2A3442">ops runs only</text>
+
+    <rect x="1210" y="582" width="350" height="158" rx="18" fill="#7FC8FF" stroke="#030710" stroke-width="2"/>
+    <text x="1236" y="624" font-size="24" font-weight="700" fill="#030710">Identity</text>
+    <text x="1236" y="660" font-size="19" fill="#030710">Callers send a LangSmith</text>
+    <text x="1236" y="686" font-size="19" fill="#030710">API key. The guard trusts</text>
+    <text x="1236" y="712" font-size="19" fill="#030710">run context, not messages</text>
+  </g>
+
+  <!-- Arrow from deployment to runtime -->
+  <path d="M 1150 415 L 1206 415" stroke="#030710" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- Footer -->
+  <text x="800" y="806" font-size="22" fill="#2A3442" text-anchor="middle">Same tools, subagents and guard as Module 4. Only the hosting changes.</text>
+</svg>
