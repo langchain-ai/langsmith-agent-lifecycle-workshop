@@ -58,7 +58,7 @@ This sends 4 fresh return-window traces, 2 of them wrong. The online evaluator s
 
 ## Run of show (90 minutes)
 
-The slides are `workshop_modules/module_7/slides/monitoring-governance-deck.html` (press **N** for speaker notes, **G** for the slide grid). Slide 5, "Release day: what happened", is the story the whole session follows.
+The slide deck isn't kept in this repo. Its slide 5, "Release day: what happened", is the story the whole session follows.
 
 | Time | Slides | Demo |
 |---|---|---|
