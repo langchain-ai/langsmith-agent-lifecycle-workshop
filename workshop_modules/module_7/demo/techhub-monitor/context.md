@@ -1,7 +1,7 @@
 # techhub-monitor: context
 
 ## What it does
-A one-page monitor for the Module 7 TechHub demo. For the project `techhub-deep-agent-production` (last 7 days) it shows traces, error rate, runs flagged by the `wrong_return_window` online evaluator, and open items in the review queue `techhub-deep-agent-return-window-review`, then two tables: by `metadata.app_version` and by Insights category. A group with flags but no errors is marked "Silent failure". Audience: workshop presenters and attendees, shown live in Demo 5 of `../DEMO_GUIDE.md`.
+A one-page monitor for the Module 7 TechHub demo. For the project `techhub-deep-agent-production` (last 7 days) it shows traces, error rate, runs flagged by the `wrong_return_window` online evaluator, and open items in the review queue `techhub-deep-agent-return-window-review`, then two tables: by `metadata.app_version` and by Insights category. A group with flags but no errors is marked "Silent failure". Audience: workshop presenters and attendees, shown live in the Module 7 demo.
 
 ## Files
 - `src/lib/api.ts`: the only module that calls `window.langsmith.call`. Finds the project by name, pages `POST /v2/runs/query` (root runs, selects ID, STATUS, METADATA, FEEDBACK_STATS, page size 500, at most 10 pages), and reads the queue's open count.
