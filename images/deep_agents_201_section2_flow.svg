@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="580" viewBox="0 0 1500 580" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1b1b"/></marker></defs>
+<rect width="1500" height="580" fill="#ffffff"/>
+<text x="40" y="48" font-size="24" fill="#1b1b1b" font-weight="bold" text-anchor="start">Section 2: Harness engineering</text>
+<text x="40" y="76" font-size="15" fill="#555" font-weight="normal" text-anchor="start">One agent throughout: create_deep_support_agent() in agents/deep_support_agent.py. Each part changes one piece of its harness.</text>
+<rect x="40" y="110" width="250" height="140" rx="12" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="56" y="140" font-size="14" fill="#2f9e44" font-weight="bold" text-anchor="start">1</text>
+<text x="165.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Same job,</text>
+<text x="165.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">new harness</text>
+<text x="165.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Module 1 supervisor as a</text>
+<text x="165.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">deep agent with 2 subagents</text>
+<line x1="290" y1="180.0" x2="330" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="330" y="110" width="250" height="140" rx="12" fill="#e7f5ff" stroke="#1c7ed6" stroke-width="2"/>
+<text x="346" y="140" font-size="14" fill="#1c7ed6" font-weight="bold" text-anchor="start">2</text>
+<text x="455.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Context</text>
+<text x="455.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">engineering</text>
+<text x="455.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">AGENTS.md always, skills on</text>
+<text x="455.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">demand, memory when read</text>
+<line x1="580" y1="180.0" x2="620" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="620" y="110" width="250" height="140" rx="12" fill="#f3f0ff" stroke="#7048e8" stroke-width="2"/>
+<text x="636" y="140" font-size="14" fill="#7048e8" font-weight="bold" text-anchor="start">3</text>
+<text x="745.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Memory</text>
+<text x="745.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">architecture</text>
+<text x="745.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">CompositeBackend: who owns</text>
+<text x="745.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">each file, per customer</text>
+<line x1="870" y1="180.0" x2="910" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="910" y="110" width="250" height="140" rx="12" fill="#e7f5ff" stroke="#1c7ed6" stroke-width="2"/>
+<text x="926" y="140" font-size="14" fill="#1c7ed6" font-weight="bold" text-anchor="start">4</text>
+<text x="1035.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Context</text>
+<text x="1035.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">quarantine</text>
+<text x="1035.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Subagents keep lookups out</text>
+<text x="1035.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">of the main context</text>
+<line x1="1160" y1="180.0" x2="1200" y2="180.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="1200" y="110" width="250" height="140" rx="12" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="1216" y="140" font-size="14" fill="#e8590c" font-weight="bold" text-anchor="start">5</text>
+<text x="1325.0" y="165" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Custom</text>
+<text x="1325.0" y="185" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">middleware</text>
+<text x="1325.0" y="218" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Verified identity, PII,</text>
+<text x="1325.0" y="235" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">customer-scope guard</text>
+<path d="M1325.0,250 L1325.0,285 L165.0,285 L165.0,318" fill="none" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="40" y="320" width="250" height="140" rx="12" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="56" y="350" font-size="14" fill="#e8590c" font-weight="bold" text-anchor="start">6</text>
+<text x="165.0" y="375" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Human-in-</text>
+<text x="165.0" y="395" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">the-loop</text>
+<text x="165.0" y="428" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Refunds pause for</text>
+<text x="165.0" y="445" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">approval</text>
+<line x1="290" y1="390.0" x2="330" y2="390.0" stroke="#1b1b1b" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="330" y="320" width="250" height="140" rx="12" fill="#f3f0ff" stroke="#7048e8" stroke-width="2"/>
+<text x="346" y="350" font-size="14" fill="#7048e8" font-weight="bold" text-anchor="start">7</text>
+<text x="455.0" y="375" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">Read-only</text>
+<text x="455.0" y="395" font-size="16" fill="#1b1b1b" font-weight="bold" text-anchor="middle">org assets</text>
+<text x="455.0" y="428" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">Permissions: deny writes to</text>
+<text x="455.0" y="445" font-size="12.5" fill="#555" font-weight="normal" text-anchor="middle">/harness/ and customer skills</text>
+<rect x="40" y="540" width="18" height="18" rx="12" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="66" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Delegation</text>
+<rect x="186" y="540" width="18" height="18" rx="12" fill="#e7f5ff" stroke="#1c7ed6" stroke-width="2"/>
+<text x="212" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Context management</text>
+<rect x="396" y="540" width="18" height="18" rx="12" fill="#f3f0ff" stroke="#7048e8" stroke-width="2"/>
+<text x="422" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Memory architecture</text>
+<rect x="614" y="540" width="18" height="18" rx="12" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="640" y="554" font-size="13" fill="#555" font-weight="normal" text-anchor="start">Steering and guardrails</text>
+</svg>

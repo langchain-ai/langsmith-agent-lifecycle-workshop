@@ -73,6 +73,23 @@ def show(result, limit=600):
     last_human = max((i for i, m in enumerate(messages) if m.type == "human"), default=0)
     for m in messages[last_human:]:
         m.model_copy(update={"content": truncate(m.text, limit)}).pretty_print()
+
+
+def bar_chart(title, rows, unit=""):
+    \"\"\"Horizontal bars in plain HTML (no plotting library). rows: [(label, value), ...]\"\"\"
+    from html import escape
+
+    from IPython.display import HTML, display
+
+    top = max((v for _, v in rows), default=0) or 1
+    bars = "".join(
+        f'<div style="display:flex;align-items:center;margin:4px 0;font-family:sans-serif;font-size:13px">'
+        f'<div style="width:190px">{escape(str(label))}</div>'
+        f'<div style="background:#1c7ed6;height:18px;border-radius:3px;width:{max(2, int(380 * v / top))}px"></div>'
+        f'<div style="margin-left:8px">{v:,}{unit}</div></div>'
+        for label, v in rows
+    )
+    display(HTML(f'<div style="margin:8px 0"><b style="font-family:sans-serif">{escape(title)}</b>{bars}</div>'))
 ''')
 
 # ============================================================================
@@ -87,6 +104,8 @@ Section 1 introduced the Deep Agents building blocks with a pricing research age
 > **Harness engineering**: the harness is everything around the model: the system prompt, tools, context, middleware, execution environment, and verification. You find a failure mode in a trace, change the harness, and re-verify. Done this way, LangChain's coding agent went from 52.8% to 66.5% on Terminal Bench 2.0 (from outside the Top 30 to the Top 5) with the model held fixed ([Improving Deep Agents with harness engineering](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)).
 
 In this section, using the same harness map as Section 1:
+
+<img src="../../images/deep_agents_201_section2_flow.svg" width="900" alt="Section 2 flow: seven parts, each changing one piece of the support agent's harness">
 
 | # | Section | Layer |
 |---|---|---|
@@ -158,7 +177,11 @@ show(result)
 
 `ls`, `read_file`, `write_file`, `edit_file`, `glob`, `grep`, and `delete` work on the agent's filesystem. `execute` only runs commands when the backend is a sandbox, which we add in Module 6.
 
-From here on we use the full TechHub harness from `agents/deep_support_agent.py`, built step by step below.
+From here on we use the full TechHub harness from `agents/deep_support_agent.py`, built step by step below. This is what it looks like by the end of the section:
+
+<img src="../../images/deep_support_agent.svg" width="900" alt="The TechHub deep support agent: the main agent delegates order questions to the order specialist and product or policy questions to the product-policy specialist">
+
+A verified customer's question goes to the main agent. It delegates order lookups to the **order-specialist** (TechHub database) and product or policy questions to the **product-policy-specialist** (document search), then answers. Refunds pause for a person to approve (part 6).
 '''),
     md('''
 ## 2. Context engineering: AGENTS.md vs skills vs memory
@@ -220,17 +243,29 @@ Section 1 routed paths with `CompositeBackend`. A support agent serves many cust
 | `/customer-skills/` | `StoreBackend` | One verified customer, provisioned by the application | No (§7) | `("techhub", <customer_id>, "skills")` |
 | everything else | `StateBackend` | This conversation | Yes | the thread |
 
-```python
-backend = CompositeBackend(
-    default=StateBackend(),
-    routes={
-        "/harness/": FilesystemBackend(root_dir=HARNESS_DIR, virtual_mode=True),
-        "/memories/": StoreBackend(namespace=lambda rt: customer_namespace(rt, "memories")),
-        "/customer-skills/": StoreBackend(namespace=lambda rt: customer_namespace(rt, "skills")),
-    },
-)
-```
+### Where this code runs
 
+You don't build the backend in this notebook. It is built inside `create_deep_support_agent()` in `agents/deep_support_agent.py`, so the `agent` you created in part 2 (`create_deep_support_agent(store=store)`) already has it. You pass in only the `store`; the factory connects it to the `/memories/` and `/customer-skills/` routes.
+
+At run time nothing is rebuilt. When the model calls a file tool such as `read_file("/memories/preferences.md")`, the backend picks the route by path prefix and asks `customer_namespace()` for the namespace, using the `SupportContext` your code passed to `invoke`.
+
+<img src="../../images/deep_support_backend_routes.svg" width="900" alt="The application invokes the agent with SupportContext; create_deep_support_agent builds a CompositeBackend once; each file path is routed to FilesystemBackend, a per-customer StoreBackend, or StateBackend">
+
+The next cell prints the real code from the factory, with its line numbers, so you can open the file at the same place.
+'''),
+    code('''
+import inspect
+
+from agents import deep_support_agent as dsa
+
+lines, start = inspect.getsourcelines(dsa.create_deep_support_agent)
+begin = next(i for i, line in enumerate(lines) if "# Memory architecture" in line)
+end = next(i for i, line in enumerate(lines) if "if order_tools not in" in line)
+print(f"agents/deep_support_agent.py, lines {start + begin}-{start + end - 2}, inside create_deep_support_agent():\\n")
+print(inspect.cleandoc("".join(lines[begin:end])))
+print("\\ncustomer_namespace() is defined at line", inspect.getsourcelines(dsa.customer_namespace)[1])
+'''),
+    md('''
 Three design rules, all visible in `agents/deep_support_agent.py`:
 
 1. **Identity comes from the application, never the conversation.** `customer_namespace` reads `customer_id` from the runtime context the app sets after verification. The model only ever supplies a *path*; it can't reach the namespace. With no verified customer, files are scoped to the thread: a shared "anonymous" bucket would let one unverified user plant notes the next one loads.
@@ -353,6 +388,13 @@ for namespace, chunk in agent.stream(
 print(f"Main agent tool calls ({len(main_calls)}): {main_calls}")
 print(f"Subagent tool calls   ({len(subagent_calls)}): {sorted(set(subagent_calls))}")
 '''),
+    code('''
+# The main agent's context holds only its own calls; the subagents' calls stay in their own windows
+bar_chart(
+    "Tool calls by context window",
+    [("Main agent", len(main_calls)), ("Subagents (quarantined)", len(subagent_calls))],
+)
+'''),
     md('''
 ### Fewer tools per model call
 
@@ -404,9 +446,14 @@ variants = [
     ("Tool search", create_deep_support_agent(narrow_tools="search")),
     ("LLM selector", create_deep_support_agent(narrow_tools="selector")),
 ]
+usage = []
 for label, a in variants:
     tokens, calls = specialist_usage(a, question)
+    usage.append((label, tokens))
     print(f"{label:13} specialist input tokens: {tokens:>6,}  tools called: {calls}")
+'''),
+    code('''
+bar_chart("Order specialist input tokens, same question", usage, " tokens")
 '''),
     md('''
 What we measured on this specialist (2 to 3 runs per model; your numbers will vary):
@@ -671,6 +718,8 @@ The core path covers the first two. Dynamic and interpreter subagents are in the
 
 In this section:
 
+<img src="../../images/deep_agents_201_section3_flow.svg" width="900" alt="Section 3 flow: five core parts, then three stretch parts and a bonus">
+
 | # | Section | Tag | Layer |
 |---|---|---|---|
 | 1 | **The support inbox**: 12 tickets to work through | Lab | |
@@ -814,7 +863,7 @@ stop_dev_server(server)  # does nothing if the server was already running before
 
 Two details matter in practice:
 - The middleware only activates when you pass a **`rubric` in the invocation state**, so it's safe to leave in the stack.
-- Each iteration costs a grader call plus a revision. Use it where quality matters more than latency. `RubricMiddleware` is in beta.
+- Each iteration costs a grader call plus a revision. Use it where quality matters more than latency. `RubricMiddleware` needs `deepagents` 0.6.5 or later. On a checkpointed thread the rubric stays set for later turns.
 
 This is a short demo: one question, one run, and the grader's verdict. The factory caps the loop at 3 iterations. Module 5 turns the same idea into offline evaluation.
 '''),
